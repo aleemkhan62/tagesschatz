@@ -40,6 +40,24 @@ Claude retell each one in your words, working in today's target words. Each draf
 checked; if under 95% of its words are known, or a target word is missing, Claude gets
 the list of problem words and revises it (up to 3 drafts). Target words are **bold**.
 
+**Every night, automatically (macOS)**
+
+```sh
+uv run tagesschatz schedule install            # daily at 00:00; --at 06:30 for another time
+uv run tagesschatz schedule status             # is it loaded? last log lines
+uv run tagesschatz schedule uninstall
+```
+
+The job runs `tagesschatz today --if-changed`, so it only makes a paper if you've reviewed
+the deck since the last one: no studying, no paper, no Claude usage. It's a launchd agent, so
+if the Mac is asleep at midnight it runs when it wakes up. At midnight it already uses the
+words for the Anki day that starts that morning (Anki's day starts at 4 AM). Output goes to
+`data/daily.log`.
+
+Your normal Claude sign-in can expire, so for unattended runs make a long-lived token once:
+run `claude setup-token`, then save just the token to `~/.config/tagesschatz/claude-token`
+(`chmod 600`). It stays outside the repo.
+
 **What's in my deck today?**
 
 ```sh

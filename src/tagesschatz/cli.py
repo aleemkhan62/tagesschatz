@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from tagesschatz import anki, config
@@ -14,11 +15,19 @@ from tagesschatz.languages import get_language
 from tagesschatz.lemma import Lemmatizer
 
 
-def load_cards(cfg: config.Config) -> list[anki.Card]:
+def open_collection(cfg: config.Config):
+    """Copy the live collection (read-only) and open the copy."""
     a = cfg.anki
     src = a.collection or anki.default_collection_path(a.profile)
-    copy = anki.copy_collection(src, cfg.data_dir / "collection.anki2")
-    conn = anki.connect(copy)
+    return anki.connect(anki.copy_collection(src, cfg.data_dir / "collection.anki2"))
+
+
+def load_cards(
+    cfg: config.Config, conn=None, now: float | None = None
+) -> list[anki.Card]:
+    a = cfg.anki
+    own = conn is None
+    conn = conn or open_collection(cfg)
     try:
         return anki.load_cards(
             conn,
@@ -29,9 +38,11 @@ def load_cards(cfg: config.Config) -> list[anki.Card]:
             rank_field=a.rank_field,
             known_interval=a.known_interval,
             new_per_day=a.new_per_day,
+            now=now,
         )
     finally:
-        conn.close()
+        if own:
+            conn.close()
 
 
 def read_text(source: str) -> str:
@@ -119,14 +130,28 @@ def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
 
 
 def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
-    from tagesschatz import news, render
+    from tagesschatz import news, render, state
     from tagesschatz.generate import Writer
     from tagesschatz.llm import ClaudeCLI
     from tagesschatz.log import log_exposures
 
     language = get_language(cfg.language)
     count = args.articles or cfg.article_count
-    cards = load_cards(cfg)
+    today = date.today()
+    conn = open_collection(cfg)
+    try:
+        last_review = anki.last_review_ms(conn, cfg.anki.deck)
+        if args.if_changed and not state.has_new_reviews(cfg.data_dir, last_review):
+            print(
+                f"{datetime.now():%Y-%m-%d %H:%M} No reviews in the deck since the "
+                "last paper: skipping."
+            )
+            return
+        # Before Anki's rollover (e.g. at midnight), use the Anki day starting today
+        now = max(time.time(), anki.day_start(conn, today) + 60)
+        cards = load_cards(cfg, conn, now=now)
+    finally:
+        conn.close()
     targets = anki.pick_targets(cards, cfg.targets_per_day)
 
     print("Fetching news …", file=sys.stderr)
@@ -155,11 +180,11 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
     with ThreadPoolExecutor(max_workers=len(stories)) as pool:
         articles = list(pool.map(writer.write, stories, per_article))
 
-    today = date.today()
     out = render.write_day(
         cfg.out_dir, render.page_data(today, articles, language), language
     )
     n = log_exposures(cfg.data_dir / "exposures.jsonl", today, articles)
+    state.save(cfg.data_dir, last_review, today)
 
     for a in articles:
         miss = f", missing {len(a.missing)}" if a.missing else ""
@@ -186,6 +211,18 @@ def cmd_render(cfg: config.Config, args: argparse.Namespace) -> None:
         open_in_browser(max(pages))
 
 
+def cmd_schedule(cfg: config.Config, args: argparse.Namespace) -> None:
+    from tagesschatz import schedule
+
+    log = (cfg.data_dir / "daily.log").resolve()
+    if args.action == "install":
+        schedule.install(Path.cwd(), args.config.resolve(), log, args.at)
+    elif args.action == "uninstall":
+        schedule.uninstall()
+    else:
+        schedule.status(log)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="tagesschatz",
@@ -208,11 +245,23 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--articles", type=int, help="how many articles (default: config)")
     p.add_argument("--model", help="claude model (default: config)")
     p.add_argument("--open", action="store_true", help="open the result when done")
+    p.add_argument(
+        "--if-changed",
+        action="store_true",
+        help="skip unless you've reviewed the deck since the last paper",
+    )
     p.set_defaults(func=cmd_today)
 
     p = sub.add_parser("render", help="rebuild the HTML pages from saved days (no LLM)")
     p.add_argument("--open", action="store_true", help="open the newest page")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser(
+        "schedule", help="make the paper automatically every day (macOS)"
+    )
+    p.add_argument("action", choices=["install", "uninstall", "status"])
+    p.add_argument("--at", default="00:00", help="time of day, HH:MM (default 00:00)")
+    p.set_defaults(func=cmd_schedule)
 
     args = parser.parse_args(argv)
     args.func(config.load(args.config), args)

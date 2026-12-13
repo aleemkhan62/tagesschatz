@@ -7,9 +7,15 @@ an empty temp dir so this repo's CLAUDE.md doesn't leak into the article-writing
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
+from pathlib import Path
 from typing import Protocol
+
+# Optional long-lived token from `claude setup-token`, for unattended (scheduled) runs.
+# Kept outside the repo; only read if CLAUDE_CODE_OAUTH_TOKEN isn't already set.
+TOKEN_FILE = Path.home() / ".config/tagesschatz/claude-token"
 
 
 class LLMError(RuntimeError):
@@ -24,6 +30,9 @@ class ClaudeCLI:
     def __init__(self, model: str = "opus", timeout: int = 600):
         self.model = model
         self.timeout = timeout
+        self.env = dict(os.environ)
+        if "CLAUDE_CODE_OAUTH_TOKEN" not in self.env and TOKEN_FILE.exists():
+            self.env["CLAUDE_CODE_OAUTH_TOKEN"] = TOKEN_FILE.read_text().strip()
 
     def complete(self, prompt: str, schema: dict | None = None) -> dict | str:
         try:
@@ -46,7 +55,8 @@ class ClaudeCLI:
             try:
                 proc = subprocess.run(
                     cmd, input=prompt, capture_output=True, text=True, check=False,
-                    cwd=empty, timeout=self.timeout,
+                    cwd=empty,
+                    env=self.env, timeout=self.timeout,
                 )  # fmt: skip
             except FileNotFoundError:
                 raise SystemExit("`claude` not found: install Claude Code.") from None

@@ -151,7 +151,8 @@ Rules:
   (`out/YYYY-MM-DD.html` + `index.html`), re-renderable from `out/YYYY-MM-DD.json`; meant
   to be hostable on GitHub Pages later.
 - **v3** — TTS audio, randomized treatment/control split of the deck (fixed seed, stored),
-  daily schedule (launchd/cron).
+  daily schedule (launchd/cron). *Done early:* `tagesschatz schedule install` (launchd,
+  `today --if-changed`: only when the deck has new reviews since the last paper).
 
 ## Layout
 ```

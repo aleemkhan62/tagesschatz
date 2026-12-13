@@ -6,11 +6,13 @@ sqlite backup API (which includes WAL contents), and all queries run on the copy
 
 from __future__ import annotations
 
+import math
 import sqlite3
 import sys
 import time
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 
 from tagesschatz.languages import Language
@@ -99,6 +101,29 @@ def today_number(conn: sqlite3.Connection, now: float | None = None) -> tuple[in
     (crt,) = conn.execute("select crt from col").fetchone()
     today = int((now - crt) // 86400)
     return today, crt + (today + 1) * 86400
+
+
+def day_start(conn: sqlite3.Connection, day: date) -> float:
+    """Unix time when the Anki day that begins on calendar date `day` starts.
+
+    Anki's day starts at the rollover hour (default 4 AM), so a paper made at midnight
+    should use the Anki day that starts later that morning, not the one still running.
+    """
+    (crt,) = conn.execute("select crt from col").fetchone()
+    midnight = datetime(day.year, day.month, day.day).timestamp()  # local time
+    return crt + math.ceil((midnight - crt) / 86400) * 86400
+
+
+def last_review_ms(conn: sqlite3.Connection, deck: str) -> int:
+    """Time (ms) of the most recent review in the deck: changes whenever you study it."""
+    dids = deck_ids(conn, deck)
+    marks = ",".join("?" * len(dids))
+    (last,) = conn.execute(
+        f"""select max(r.id) from revlog r join cards c on c.id = r.cid
+            where c.did in ({marks}) or c.odid in ({marks})""",
+        dids + dids,
+    ).fetchone()
+    return last or 0
 
 
 def _field_ords(conn: sqlite3.Connection, name: str) -> dict[int, int]:
