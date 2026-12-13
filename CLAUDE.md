@@ -81,10 +81,11 @@ pipeline. Goal is *not* a plugin framework — keep it to one dataclass and plai
   - `merge_tokens(doc)` — language-specific token fixes before lemma lookup
     (German: rejoin separable verbs via the `svp` dependency; default: no-op)
   - `function_words: set[str]` — always counted as known
-  - `feeds: dict[topic, list[url]]` — default news sources per topic (add in v1)
-  - `level_notes: dict[cefr_level, str]` — (add in v1) grammar to use/avoid at each level, inserted
+  - `feeds: dict[topic, list[url]]` — default news sources per topic
+  - `level_notes: dict[cefr_level, str]` — grammar to use/avoid at each level, inserted
     into the prompt (German B1: Perfekt over Präteritum except sein/haben/modals, avoid
     Konjunktiv I and heavy Passiv)
+  - `ui: dict[str, str]`, `long_date(date)` — reader-page labels and masthead date
 - `de.py` — the only German implementation.
 - `__init__.py` — a plain dict registry `{"de": GERMAN}`; config chooses with
   `language = "de"`.
@@ -146,7 +147,9 @@ Rules:
   Acceptance: sensible bucket counts for the real deck; coverage of a Nachrichtenleicht
   article noticeably higher than a regular Tagesschau article.
 - **v1** — news → generate → verify loop, markdown output. `zeitung today`.
-- **v2** — HTML reader with highlights, glosses, questions.
+- **v2** — HTML reader with highlights, glosses, questions. Static, self-contained pages
+  (`out/YYYY-MM-DD.html` + `index.html`), re-renderable from `out/YYYY-MM-DD.json`; meant
+  to be hostable on GitHub Pages later.
 - **v3** — TTS audio, randomized treatment/control split of the deck (fixed seed, stored),
   daily schedule (launchd/cron).
 
@@ -157,7 +160,7 @@ config.example.toml        # language, level, anki profile/deck/field names, top
 src/zeitung/{anki,lemma,news,llm,generate,coverage,render,log,cli}.py
 src/zeitung/languages/{__init__,base,de}.py
 src/zeitung/prompts/       # plain-text prompt templates, language-neutral
-templates/day.html.j2
+src/zeitung/templates/   # Jinja2: day.html.j2, index.html.j2, _style.css.j2
 tests/
 data/  out/                # gitignored
 ```

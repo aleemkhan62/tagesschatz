@@ -10,6 +10,7 @@ import html
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 
 from spacy.tokens import Doc
 
@@ -48,6 +49,10 @@ def default_part_forms(part: str) -> set[str]:
     return {part.lower()}
 
 
+def default_long_date(day: date) -> str:
+    return day.isoformat()
+
+
 def default_merge(doc: Doc) -> list[Tok]:
     return [Tok(t.text, t.lemma_, t.pos_, t.idx) for t in doc if not t.is_space]
 
@@ -71,3 +76,7 @@ class Language:
     feeds: dict[str, list[str]] = field(default_factory=dict)
     # CEFR level -> grammar guidance for the article prompt
     level_notes: dict[str, str] = field(default_factory=dict)
+    # Labels on the reader page, in the target language (keys: see templates/day.html.j2)
+    ui: dict[str, str] = field(default_factory=dict)
+    # The date as written in the masthead, e.g. "Sonntag, 13. Dezember 2026"
+    long_date: Callable[[date], str] = default_long_date

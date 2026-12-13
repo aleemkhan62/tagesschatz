@@ -7,7 +7,7 @@ from tagesschatz.generate import Writer
 from tagesschatz.languages.de import GERMAN
 from tagesschatz.llm import FakeLLM
 from tagesschatz.news import Story, parse_feed, pick
-from tagesschatz.render import highlight
+from tagesschatz.render import body_html
 
 STORY = Story("s1", "domestic", "Hund rettet Kind", "Ein Hund hat ein Kind gerettet.",
               "https://example.org/a", datetime.now(UTC))  # fmt: skip
@@ -65,12 +65,48 @@ def test_keeps_best_draft_when_rounds_run_out(lemmatizer):
     assert a.body == "Heute rettet ein Hund ein Feuerwehrmann."
 
 
-def test_target_spans_cover_inflected_forms(lemmatizer):
+def test_marks_cover_inflected_targets_and_glosses(lemmatizer):
     w = writer(FakeLLM([]), lemmatizer)
-    body = "Die Hunde spielen."
-    spans = w.target_spans(body, [HUND])
-    assert [body[s:e] for s, e in spans] == ["Hunde"]
-    assert highlight(body, spans) == "Die **Hunde** spielen."
+    body = "Die Hunde sehen einen Elfmeter."
+    marks = w.marks(body, [HUND], {"Elfmeter": "penalty kick"})
+    got = [(body[m.start : m.end], m.kind, m.meaning) for m in marks]
+    assert got == [("Hunde", "target", "dog"), ("Elfmeter", "gloss", "penalty kick")]
+
+
+def test_body_html_escapes_and_wraps_marks():
+    body = "A <b> & Hunde.\n\nZweiter Absatz."
+    marks = [{"start": 8, "end": 13, "kind": "target", "meaning": 'dog "x"'}]
+    paras = body_html(body, marks)
+    assert len(paras) == 2
+    assert paras[0] == (
+        'A &lt;b&gt; &amp; <span class="t" tabindex="0" data-m="dog &#34;x&#34;">'
+        "Hunde</span>."
+    )
+    assert paras[1] == "Zweiter Absatz."
+
+
+def test_day_page_renders(tmp_path):
+    from datetime import date
+
+    from tagesschatz.render import load_days, write_day
+
+    data = {
+        "date": "2026-12-13", "lang": "de",
+        "articles": [{
+            "id": "s1", "topic": "world", "title": "Titel", "body": "Ein Hund.",
+            "marks": [{"start": 4, "end": 8, "kind": "target", "meaning": "dog"}],
+            "glosses": {}, "questions": ["Wer?"], "source_title": "Quelle",
+            "source_url": "https://example.org", "coverage": 0.97,
+            "targets": [{"lemma": "Hund", "back": "dog", "missing": False}],
+        }],
+    }  # fmt: skip
+    page = write_day(tmp_path, data, GERMAN)
+    html = page.read_text()
+    assert "Sonntag, 13. Dezember 2026" in html
+    assert "Ausland" in html and "97% bekannt" in html
+    assert 'data-m="dog"' in html
+    assert "2026-12-13.html" in (tmp_path / "index.html").read_text()
+    assert load_days(tmp_path)[0]["date"] == date(2026, 12, 13).isoformat()
 
 
 RSS = b"""<?xml version="1.0"?><rss><channel>

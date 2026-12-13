@@ -34,6 +34,16 @@ def load_prompt(name: str) -> str:
     return (resources.files("tagesschatz") / "prompts" / f"{name}.txt").read_text()
 
 
+@dataclass(frozen=True)
+class Mark:
+    """A highlighted word in an article body, with its meaning for the tooltip."""
+
+    start: int
+    end: int
+    kind: str  # "target" (today's Anki word) or "gloss" (a word outside the deck)
+    meaning: str
+
+
 @dataclass
 class Article:
     story: Story
@@ -45,17 +55,7 @@ class Article:
     report: Report
     missing: list[Card]  # targets that don't appear
     rounds: int  # LLM calls used
-    # (start, end) character spans of target words in `body`, for highlighting
-    target_spans: list[tuple[int, int]] = field(default_factory=list)
-
-    @property
-    def unknown(self) -> list[str]:
-        return [
-            w
-            for w, _ in (
-                self.report.in_deck_unstudied + self.report.not_in_deck
-            ).most_common()
-        ]
+    marks: list[Mark] = field(default_factory=list)  # highlights in `body`
 
 
 @dataclass
@@ -97,13 +97,18 @@ class Writer:
     def _target_keys(self, card: Card) -> set[str]:
         return self.language.lemma_keys(card.lemma)
 
-    def _matches(self, tok: Tok, keys: set[str]) -> bool:
-        if tok.lemma.lower() in keys or tok.text.lower() in keys:
-            return True
+    def _tok_keys(self, tok: Tok) -> set[str]:
+        """Lowercased forms a token can match: lemma, surface form, hyphen parts."""
+        keys = {tok.lemma.lower(), tok.text.lower()}
         parts = (tok.lemma if "-" in tok.lemma else tok.text).split("-")
-        return len(parts) > 1 and any(
-            self.language.hyphen_part_forms(p) & keys for p in parts if p
-        )
+        if len(parts) > 1:
+            for p in parts:
+                if p:
+                    keys |= self.language.hyphen_part_forms(p)
+        return keys
+
+    def _matches(self, tok: Tok, keys: set[str]) -> bool:
+        return bool(self._tok_keys(tok) & keys)
 
     def check(self, title: str, body: str, targets: list[Card]) -> Check:
         tokens = self._tokens(f"{title}\n\n{body}")
@@ -120,15 +125,29 @@ class Writer:
         ]  # fmt: skip
         return Check(report, missing)
 
-    def target_spans(self, body: str, targets: list[Card]) -> list[tuple[int, int]]:
-        keys = (
-            set().union(*(self._target_keys(c) for c in targets)) if targets else set()
-        )
-        return [
-            (t.idx, t.idx + len(t.text))
-            for t in self._tokens(body)
-            if t.idx >= 0 and self._matches(t, keys)
-        ]
+    def marks(
+        self, body: str, targets: list[Card], glosses: dict[str, str]
+    ) -> list[Mark]:
+        """Spans of target words and glossed words in `body`, with their meanings."""
+        target_meaning = {k: c.back for c in targets for k in self._target_keys(c)}
+        gloss_meaning = {
+            k: meaning
+            for word, meaning in glosses.items()
+            for k in self.language.lemma_keys(word)
+        }
+        out = []
+        for tok in self._tokens(body):
+            if tok.idx < 0:
+                continue
+            keys = self._tok_keys(tok)
+            if hit := keys & target_meaning.keys():
+                kind, meaning = "target", target_meaning[min(hit)]
+            elif hit := keys & gloss_meaning.keys():
+                kind, meaning = "gloss", gloss_meaning[min(hit)]
+            else:
+                continue
+            out.append(Mark(tok.idx, tok.idx + len(tok.text), kind, meaning))
+        return out
 
     # -- generation ---------------------------------------------------------------
 
@@ -201,5 +220,7 @@ class Writer:
             report=chk.report,
             missing=chk.missing,
             rounds=rounds,
-            target_spans=self.target_spans(draft["body"].strip(), targets),
+            marks=self.marks(
+                draft["body"].strip(), targets, dict(draft.get("glosses", {}))
+            ),
         )

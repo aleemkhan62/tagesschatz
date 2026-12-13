@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -157,17 +156,34 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
         articles = list(pool.map(writer.write, stories, per_article))
 
     today = date.today()
-    cfg.out_dir.mkdir(parents=True, exist_ok=True)
-    out = cfg.out_dir / f"{today.isoformat()}.md"
-    out.write_text(render.markdown(today, articles, cfg.coverage_threshold))
+    out = render.write_day(
+        cfg.out_dir, render.page_data(today, articles, language), language
+    )
     n = log_exposures(cfg.data_dir / "exposures.jsonl", today, articles)
 
     for a in articles:
         miss = f", missing {len(a.missing)}" if a.missing else ""
         print(f"  {a.report.coverage:.1%} known, {a.rounds} draft(s){miss}: {a.title}")
     print(f"\nWrote {out} ({n} target-word exposures logged)")
-    if args.open and sys.platform == "darwin":
-        subprocess.run(["open", str(out)], check=False)
+    if args.open:
+        open_in_browser(out)
+
+
+def open_in_browser(path: Path) -> None:
+    import webbrowser
+
+    webbrowser.open(path.resolve().as_uri())
+
+
+def cmd_render(cfg: config.Config, args: argparse.Namespace) -> None:
+    from tagesschatz import render
+
+    pages = render.rerender_all(cfg.out_dir, get_language(cfg.language))
+    if not pages:
+        raise SystemExit(f"Nothing to render: no saved days in {cfg.out_dir}/")
+    print(f"Rendered {len(pages)} day(s) and {cfg.out_dir}/index.html")
+    if args.open:
+        open_in_browser(max(pages))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -193,6 +209,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--model", help="claude model (default: config)")
     p.add_argument("--open", action="store_true", help="open the result when done")
     p.set_defaults(func=cmd_today)
+
+    p = sub.add_parser("render", help="rebuild the HTML pages from saved days (no LLM)")
+    p.add_argument("--open", action="store_true", help="open the newest page")
+    p.set_defaults(func=cmd_render)
 
     args = parser.parse_args(argv)
     args.func(config.load(args.config), args)

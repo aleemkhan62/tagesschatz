@@ -6,8 +6,8 @@ Each morning: 2–3 short articles about today's real news, written so that ~95%
 words are ones you already know, with today's due Anki words worked in. Reading them in
 context should help them stick.
 
-> **Status: v1.** Writes the day's paper as Markdown. The HTML reader comes in v2 (see
-> [`CLAUDE.md`](CLAUDE.md) for the plan).
+> **Status: v2.** Writes the day's paper as a web page. Audio and the retention experiment
+> come in v3 (see [`CLAUDE.md`](CLAUDE.md) for the plan).
 
 ## Setup
 
@@ -25,8 +25,15 @@ cp config.example.toml config.toml   # then edit: Anki profile, deck, field name
 **Today's paper**
 
 ```sh
-uv run tagesschatz today          # writes out/YYYY-MM-DD.md (add --open to open it)
+uv run tagesschatz today --open   # writes out/YYYY-MM-DD.html and opens it
 ```
+
+The page is plain static HTML (no JavaScript, no external files), so it works offline, on a
+phone, and later on GitHub Pages. `out/index.html` lists every day. Target words have a yellow
+marker, and words outside your deck are dotted; hover or tap either for the meaning.
+
+Changed the template? `uv run tagesschatz render --open` rebuilds all pages from the saved
+`out/YYYY-MM-DD.json` files, without calling Claude.
 
 It picks one fresh story each from domestic news, world news and culture/sport, then has
 Claude retell each one in your words, working in today's target words. Each draft is

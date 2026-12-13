@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "de-core-news-md",
+    "jinja2>=3.1.6",
     "spacy>=3.8.21",
     "trafilatura>=2.4.0",
 ]

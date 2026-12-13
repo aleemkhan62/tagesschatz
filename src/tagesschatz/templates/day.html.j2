@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagesschatz · {{ long_date }}</title>
+<style>
+{% include "_style.css.j2" %}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div class="date">{{ long_date }}</div>
+    <h1><a href="index.html">Tagesschatz</a></h1>
+    <p class="tagline">{{ ui.tagline }}</p>
+  </header>
+  <p class="legend">
+    <span class="t">{{ ui.legend_target }}</span> ·
+    <span class="g">{{ ui.legend_gloss }}</span> ·
+    {{ ui.legend_hint }}
+  </p>
+
+  {% for a in articles %}
+  <article id="{{ a.id }}">
+    <div class="kicker">{{ ui.get("topic_" ~ a.topic, a.topic) }}</div>
+    <h2>{{ a.title }}</h2>
+    {% for p in a.paragraphs %}<p>{{ p }}</p>
+    {% endfor %}
+
+    {% if a.glosses %}
+    <div class="glossary">{{ ui.glossary }}:
+      {% for word, meaning in a.glosses.items() %}<b>{{ word }}</b> {{ meaning }}{% if not loop.last %} · {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if a.questions %}
+    <details>
+      <summary>{{ ui.questions }}</summary>
+      <ol>{% for q in a.questions %}<li>{{ q }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+
+    <div class="meta">
+      <span>{{ ui.source }}: <a href="{{ a.source_url }}" rel="noopener">{{ a.source_title }}</a></span>
+      <span>{{ "%.0f"|format(a.coverage * 100) }}% {{ ui.known }}</span>
+    </div>
+    <div class="chips" aria-label="{{ ui.todays_words }}">
+      {% for t in a.targets %}<span class="chip{% if t.missing %} missing{% endif %}"><b>{{ t.lemma }}</b> {{ t.back }}</span>{% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+
+  <footer class="site"><a href="index.html">{{ ui.archive }}</a></footer>
+</div>
+</body>
+</html>

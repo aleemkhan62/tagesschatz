@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from spacy.tokens import Doc
 
@@ -120,6 +121,51 @@ LEVEL_NOTES = {
     ),
 }
 
+UI = {
+    "tagline": "Die Nachrichten von heute, in deinen Wörtern",
+    "questions": "Fragen zum Text",
+    "glossary": "Neue Wörter",
+    "source": "Quelle",
+    "known": "bekannt",
+    "todays_words": "Deine Wörter heute",
+    "archive": "Alle Ausgaben",
+    "legend_target": "Anki-Wort von heute",
+    "legend_gloss": "neues Wort",
+    "legend_hint": "Tippe auf ein Wort für die Bedeutung.",
+    "topic_domestic": "Inland",
+    "topic_world": "Ausland",
+    "topic_culture": "Kultur & Sport",
+}
+
+_WEEKDAYS = [
+    "Montag",
+    "Dienstag",
+    "Mittwoch",
+    "Donnerstag",
+    "Freitag",
+    "Samstag",
+    "Sonntag",
+]
+_MONTHS = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+]
+
+
+def long_date(day: date) -> str:
+    return f"{_WEEKDAYS[day.weekday()]}, {day.day}. {_MONTHS[day.month - 1]} {day.year}"
+
+
 GERMAN = Language(
     code="de",
     name="German",
@@ -131,4 +177,6 @@ GERMAN = Language(
     function_words=FUNCTION_WORDS,
     feeds=FEEDS,
     level_notes=LEVEL_NOTES,
+    ui=UI,
+    long_date=long_date,
 )

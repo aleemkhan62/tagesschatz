@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagesschatz</title>
+<style>
+{% include "_style.css.j2" %}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div class="date">{{ ui.archive }}</div>
+    <h1>Tagesschatz</h1>
+    <p class="tagline">{{ ui.tagline }}</p>
+  </header>
+  <ul class="archive">
+    {% for day in days %}
+    <li><a href="{{ day.file }}">
+      <b>{{ day.long_date }}</b><br>
+      <span class="headlines">{{ day.titles|join(" · ") }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</div>
+</body>
+</html>

@@ -1420,6 +1420,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "de-core-news-md" },
+    { name = "jinja2" },
     { name = "spacy" },
     { name = "trafilatura" },
 ]
@@ -1433,6 +1434,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "de-core-news-md", url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "spacy", specifier = ">=3.8.21" },
     { name = "trafilatura", specifier = ">=2.4.0" },
 ]
