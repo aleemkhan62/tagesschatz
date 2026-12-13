@@ -1,0 +1,30 @@
+[project]
+name = "tagesschatz"
+version = "0.1.0"
+description = "A daily German newspaper written in your own Anki vocabulary"
+readme = "README.md"
+authors = [
+    { name = "Aleem Khan", email = "khan62@illinois.edu" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "de-core-news-md",
+    "spacy>=3.8.21",
+    "trafilatura>=2.4.0",
+]
+
+[project.scripts]
+tagesschatz = "tagesschatz.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.uv.sources]
+de-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" }

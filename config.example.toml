@@ -1,0 +1,20 @@
+# Copy to config.toml (gitignored) and edit.
+
+language = "de"   # see src/tagesschatz/languages/
+level = "B1"      # used by article generation (v1)
+
+[anki]
+profile = "User 1"
+# collection = "/path/to/collection.anki2"   # optional; defaults to the profile's file
+deck = "English-Deutsch (Sorted by Frequency)"   # subdecks are included
+word_field = "Word"            # the field holding the target-language word
+back_field = "Definition 1"    # the meaning, shown as a tooltip later
+known_interval = 21            # review interval (days) at which a word counts as "known"
+new_per_day = 20               # your deck's "New cards/day" setting
+
+[coverage]
+threshold = 0.95               # target share of known words in generated articles
+
+[paths]
+data = "data"                  # collection copy and logs (gitignored)
+out = "out"                    # generated pages (gitignored)

@@ -1,0 +1,135 @@
+"""Command line: `uv run tagesschatz --help`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from tagesschatz import anki, config
+from tagesschatz.coverage import score
+from tagesschatz.languages import get_language
+from tagesschatz.lemma import Lemmatizer
+
+
+def load_cards(cfg: config.Config) -> list[anki.Card]:
+    a = cfg.anki
+    src = a.collection or anki.default_collection_path(a.profile)
+    copy = anki.copy_collection(src, cfg.data_dir / "collection.anki2")
+    conn = anki.connect(copy)
+    try:
+        return anki.load_cards(
+            conn,
+            get_language(cfg.language),
+            deck=a.deck,
+            word_field=a.word_field,
+            back_field=a.back_field,
+            known_interval=a.known_interval,
+            new_per_day=a.new_per_day,
+        )
+    finally:
+        conn.close()
+
+
+def read_text(source: str) -> str:
+    if source == "-":
+        return sys.stdin.read()
+    if source.startswith(("http://", "https://")):
+        import trafilatura
+
+        html = trafilatura.fetch_url(source)
+        text = trafilatura.extract(html) if html else None
+        if not text:
+            raise SystemExit(f"Could not extract article text from {source}")
+        return text
+    path = Path(source)
+    if not path.exists():
+        raise SystemExit(f"No such file: {source}")
+    return path.read_text()
+
+
+def cmd_deck(cfg: config.Config, args: argparse.Namespace) -> None:
+    cards = load_cards(cfg)
+    counts = anki.bucket_counts(cards)
+    studied = [c for c in cards if c.bucket != anki.NEW and c.bucket != anki.NEW_TODAY]
+    mature = sum(c.interval >= cfg.anki.known_interval for c in studied)
+    print(f"{cfg.anki.deck}: {len(cards)} cards\n")
+    print(
+        f"  studied      {len(studied):>5}   ({mature} with interval ≥ "
+        f"{cfg.anki.known_interval} days)"
+    )
+    print(f"  due today    {counts[anki.DUE]:>5}   (reviews and learning steps)")
+    print(f"  new today    {counts[anki.NEW_TODAY]:>5}")
+    print(f"  not started  {counts[anki.NEW]:>5}")
+
+    for bucket, title in ((anki.NEW_TODAY, "New today"), (anki.DUE, "Due today")):
+        words = [c for c in cards if c.bucket == bucket]
+        if not words:
+            continue
+        print(f"\n{title}:")
+        for c in words[: args.limit]:
+            print(f"  {c.lemma:<22} {c.back}")
+        if len(words) > args.limit:
+            print(f"  … and {len(words) - args.limit} more")
+
+
+def _top(counter, n: int) -> str:
+    return ", ".join(f"{w} ×{k}" if k > 1 else w for w, k in counter.most_common(n))
+
+
+def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
+    language = get_language(cfg.language)
+    text = read_text(args.source)
+    cards = load_cards(cfg)
+    tokens = Lemmatizer(language).tokens(text)
+    report = score(
+        tokens,
+        known=anki.studied_lemmas(cards, language),
+        function_words=language.function_words,
+        deck=anki.deck_lemmas(cards, language),
+    )
+    print(
+        f"You know {report.coverage:.1%} of this text "
+        f"({report.known_tokens}/{report.content_tokens} words, "
+        f"ignoring names and numbers)."
+    )
+    n = args.limit
+    if report.in_deck_unstudied:
+        print(f"\nIn your deck, not studied yet: {_top(report.in_deck_unstudied, n)}")
+    if report.not_in_deck:
+        print(f"\nNot in your deck: {_top(report.not_in_deck, n)}")
+    today = [c for c in cards if c.bucket in (anki.DUE, anki.NEW_TODAY)]
+    today_keys = {k for c in today for k in language.lemma_keys(c.lemma)}
+    hits = sorted(w for w in report.seen if w in today_keys)
+    if hits:
+        shown = ", ".join(hits[:n]) + (
+            f" … and {len(hits) - n} more" if len(hits) > n else ""
+        )
+        print(f"\nToday's Anki words in this text ({len(hits)}): {shown}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="tagesschatz",
+        description="A daily German newspaper written in your own Anki vocabulary.",
+    )
+    parser.add_argument(
+        "--config", type=Path, default=Path("config.toml"), help="default: config.toml"
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("deck", help="show how many words you know, and today's words")
+    p.add_argument("--limit", type=int, default=20, help="words to list per group")
+    p.set_defaults(func=cmd_deck)
+
+    p = sub.add_parser("coverage", help="how much of a text you already know")
+    p.add_argument("source", help="a URL, a text file, or - for stdin")
+    p.add_argument("--limit", type=int, default=40, help="unknown words to list")
+    p.set_defaults(func=cmd_coverage)
+
+    args = parser.parse_args(argv)
+    args.func(config.load(args.config), args)
+
+
+if __name__ == "__main__":
+    main()
