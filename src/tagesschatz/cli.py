@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 from tagesschatz import anki, config
@@ -116,6 +119,57 @@ def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
         print(f"\nToday's Anki words in this text ({len(hits)}): {shown}")
 
 
+def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
+    from tagesschatz import news, render
+    from tagesschatz.generate import Writer
+    from tagesschatz.llm import ClaudeCLI
+    from tagesschatz.log import log_exposures
+
+    language = get_language(cfg.language)
+    count = args.articles or cfg.article_count
+    cards = load_cards(cfg)
+    targets = anki.pick_targets(cards, cfg.targets_per_day)
+
+    print("Fetching news …", file=sys.stderr)
+    stories = news.pick(
+        news.fetch_stories(language.feeds, cfg.topics), cfg.topics, count
+    )
+    if not stories:
+        raise SystemExit("No fresh stories found in the feeds.")
+    # Deal the target words out round-robin, so each article gets a fair share
+    per_article = [targets[i :: len(stories)] for i in range(len(stories))]
+
+    studied = [c for c in cards if c.bucket in anki.STUDIED]
+    writer = Writer(
+        ClaudeCLI(model=args.model or cfg.model),
+        language,
+        Lemmatizer(language),
+        level=cfg.level,
+        known_words=sorted({c.lemma for c in studied}, key=str.lower),
+        known_keys=anki.studied_lemmas(cards, language),
+        deck_keys=anki.deck_lemmas(cards, language),
+        threshold=cfg.coverage_threshold,
+        max_rounds=cfg.max_rounds,
+    )
+    for s in stories:
+        print(f"Writing: {s.title}", file=sys.stderr)
+    with ThreadPoolExecutor(max_workers=len(stories)) as pool:
+        articles = list(pool.map(writer.write, stories, per_article))
+
+    today = date.today()
+    cfg.out_dir.mkdir(parents=True, exist_ok=True)
+    out = cfg.out_dir / f"{today.isoformat()}.md"
+    out.write_text(render.markdown(today, articles, cfg.coverage_threshold))
+    n = log_exposures(cfg.data_dir / "exposures.jsonl", today, articles)
+
+    for a in articles:
+        miss = f", missing {len(a.missing)}" if a.missing else ""
+        print(f"  {a.report.coverage:.1%} known, {a.rounds} draft(s){miss}: {a.title}")
+    print(f"\nWrote {out} ({n} target-word exposures logged)")
+    if args.open and sys.platform == "darwin":
+        subprocess.run(["open", str(out)], check=False)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="tagesschatz",
@@ -133,6 +187,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("source", help="a URL, a text file, or - for stdin")
     p.add_argument("--limit", type=int, default=40, help="unknown words to list")
     p.set_defaults(func=cmd_coverage)
+
+    p = sub.add_parser("today", help="write today's newspaper")
+    p.add_argument("--articles", type=int, help="how many articles (default: config)")
+    p.add_argument("--model", help="claude model (default: config)")
+    p.add_argument("--open", action="store_true", help="open the result when done")
+    p.set_defaults(func=cmd_today)
 
     args = parser.parse_args(argv)
     args.func(config.load(args.config), args)

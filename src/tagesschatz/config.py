@@ -25,6 +25,10 @@ class Config:
     level: str
     anki: AnkiConfig
     targets_per_day: int
+    article_count: int
+    topics: list[str]
+    max_rounds: int
+    model: str
     coverage_threshold: float
     data_dir: Path
     out_dir: Path
@@ -40,11 +44,16 @@ def load(path: Path) -> Config:
     if "collection" in anki:
         anki["collection"] = Path(anki["collection"]).expanduser()
     paths = raw.get("paths", {})
+    articles = raw.get("articles", {})
     return Config(
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
         anki=AnkiConfig(**anki),
-        targets_per_day=raw.get("articles", {}).get("targets_per_day", 24),
+        targets_per_day=articles.get("targets_per_day", 24),
+        article_count=articles.get("count", 3),
+        topics=articles.get("topics", ["domestic", "world", "culture"]),
+        max_rounds=articles.get("max_rounds", 3),
+        model=raw.get("llm", {}).get("model", "opus"),
         coverage_threshold=raw.get("coverage", {}).get("threshold", 0.95),
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),

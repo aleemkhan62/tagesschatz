@@ -68,7 +68,7 @@ def merge_tokens(doc: Doc) -> list[Tok]:
         lemma = t.lemma_
         if t.i in prefixes and not lemma.lower().startswith(prefixes[t.i]):
             lemma = prefixes[t.i] + lemma
-        out.append(Tok(t.text, lemma, t.pos_))
+        out.append(Tok(t.text, lemma, t.pos_, t.idx))
     return out
 
 
@@ -93,6 +93,33 @@ _FUNCTION_WORDS_TEXT = """
 FUNCTION_WORDS = frozenset(_FUNCTION_WORDS_TEXT.split())
 
 
+FEEDS = {
+    "domestic": ["https://www.tagesschau.de/inland/index~rss2.xml"],
+    "world": ["https://www.tagesschau.de/ausland/index~rss2.xml"],
+    "culture": [
+        "https://www.tagesschau.de/kultur/index~rss2.xml",
+        "https://www.sportschau.de/index~rss2.xml",
+    ],
+}
+
+LEVEL_NOTES = {
+    "A2": (
+        "Short main clauses. Present tense and Perfekt only (Präteritum only for sein, "
+        "haben and modal verbs). Simple weil/dass clauses at most. No Passiv, no "
+        "Konjunktiv, no Genitiv."
+    ),
+    "B1": (
+        "Mostly present tense and Perfekt; Präteritum only for sein, haben and modal "
+        "verbs. Simple Nebensätze (weil, dass, wenn, obwohl, relative clauses) are fine. "
+        "Avoid Konjunktiv I (indirect speech: write 'sagt, dass ...' with indicative "
+        "instead), heavy Passiv, long noun chains and the formal news style."
+    ),
+    "B2": (
+        "Normal written German, including Präteritum and Passiv. Prefer clear sentences "
+        "over the dense formal news style; avoid stacked Genitiv and Nominalstil."
+    ),
+}
+
 GERMAN = Language(
     code="de",
     name="German",
@@ -102,4 +129,6 @@ GERMAN = Language(
     hyphen_part_forms=hyphen_part_forms,
     merge_tokens=merge_tokens,
     function_words=FUNCTION_WORDS,
+    feeds=FEEDS,
+    level_notes=LEVEL_NOTES,
 )

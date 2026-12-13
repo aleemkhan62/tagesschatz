@@ -21,6 +21,7 @@ class Tok:
     text: str
     lemma: str
     pos: str  # Universal POS tag from spaCy, e.g. "NOUN", "PROPN", "PUNCT"
+    idx: int = -1  # character offset in the original text (for highlighting)
 
 
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -48,7 +49,7 @@ def default_part_forms(part: str) -> set[str]:
 
 
 def default_merge(doc: Doc) -> list[Tok]:
-    return [Tok(t.text, t.lemma_, t.pos_) for t in doc if not t.is_space]
+    return [Tok(t.text, t.lemma_, t.pos_, t.idx) for t in doc if not t.is_space]
 
 
 @dataclass(frozen=True)
@@ -66,3 +67,7 @@ class Language:
     merge_tokens: Callable[[Doc], list[Tok]] = default_merge
     # Lowercased lemmas/forms that always count as known (articles, pronouns, ...)
     function_words: frozenset[str] = field(default_factory=frozenset)
+    # topic -> RSS feed URLs (topics are named in config, e.g. "domestic")
+    feeds: dict[str, list[str]] = field(default_factory=dict)
+    # CEFR level -> grammar guidance for the article prompt
+    level_notes: dict[str, str] = field(default_factory=dict)

@@ -14,7 +14,13 @@ known_interval = 21            # review interval (days) at which a word counts a
 new_per_day = 20               # your deck's "New cards/day" setting
 
 [articles]
-targets_per_day = 24           # Anki words to work into the day's articles (8 per article)
+count = 3                      # articles per day
+topics = ["domestic", "world", "culture"]   # see the language's feeds
+targets_per_day = 24           # Anki words to work into the day's articles (split evenly)
+max_rounds = 3                 # LLM calls per article (first draft + revisions)
+
+[llm]
+model = "opus"                 # any `claude --model` value, e.g. "sonnet" to save usage
 
 [coverage]
 threshold = 0.95               # target share of known words in generated articles

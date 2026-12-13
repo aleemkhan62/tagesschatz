@@ -6,12 +6,14 @@ Each morning: 2–3 short articles about today's real news, written so that ~95%
 words are ones you already know, with today's due Anki words worked in. Reading them in
 context should help them stick.
 
-> **Status: v0.** It reads your Anki deck and tells you how much of any German text you
-> already know. Article generation comes in v1 (see [`CLAUDE.md`](CLAUDE.md) for the plan).
+> **Status: v1.** Writes the day's paper as Markdown. The HTML reader comes in v2 (see
+> [`CLAUDE.md`](CLAUDE.md) for the plan).
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/) and Anki.
+You need [uv](https://docs.astral.sh/uv/), Anki, and [Claude Code](https://claude.com/claude-code)
+signed in with your subscription. Articles are written by the local `claude` CLI, so no API key
+is needed (each article uses a few requests from your plan's usage).
 
 ```sh
 uv sync                              # installs Python, dependencies and the German spaCy model
@@ -19,6 +21,17 @@ cp config.example.toml config.toml   # then edit: Anki profile, deck, field name
 ```
 
 ## Use
+
+**Today's paper**
+
+```sh
+uv run tagesschatz today          # writes out/YYYY-MM-DD.md (add --open to open it)
+```
+
+It picks one fresh story each from domestic news, world news and culture/sport, then has
+Claude retell each one in your words, working in today's target words. Each draft is
+checked; if under 95% of its words are known, or a target word is missing, Claude gets
+the list of problem words and revises it (up to 3 drafts). Target words are **bold**.
 
 **What's in my deck today?**
 
@@ -61,7 +74,7 @@ Not in your deck: Palästinenser ×4, palästinensisch ×2, hungern ×2, ...
 Today's Anki words in this text (60): abhängig, anderer, angreifen, ...
 ```
 
-## How it works
+## How coverage works
 
 1. **Copy your collection.** Anki's `collection.anki2` is opened read-only and copied to
    `data/`. Nothing is ever written to your real collection.
@@ -87,6 +100,8 @@ All settings are in `config.toml`. The main ones:
 | `anki.rank_field` | Optional frequency-rank field, used to break ties between target words |
 | `anki.new_per_day` | Your deck's "New cards/day", to work out which new words are today's |
 | `articles.targets_per_day` | How many Anki words to work into the day's articles |
+| `articles.topics` | Which news sections to draw from |
+| `llm.model` | `opus` by default; `sonnet` uses less of your plan |
 
 ## Development
 

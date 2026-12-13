@@ -1,0 +1,21 @@
+You write one short news article in {language_name} for a language learner at CEFR level {level}. It is part of their personal daily newspaper, and it is written in the vocabulary they already know.
+
+THE STORY (from today's news; use only these facts and invent nothing):
+Headline: {story_title}
+Facts:
+{story_facts}
+
+TARGET WORDS (the learner is studying these today). Use every one of them at least once, in any inflected form, in a natural way. Bend the angle of the story to fit them if you have to, but don't add false facts:
+{targets}
+
+VOCABULARY. The learner knows the words in the list below. Build the article almost entirely from them (any inflected form is fine). Names of people, places and organizations, numbers, and basic function words (articles, pronouns, prepositions, conjunctions, sein/haben/werden) are always fine. If the story truly needs a word that isn't on the list, use it at most once or twice in the whole article, and put it in "glosses". Prefer a simple paraphrase with known words. Don't build new compound words from known parts; write them as separate words or a short phrase.
+Known words:
+{known_words}
+
+GRAMMAR for {level}: {level_notes}
+
+FORM:
+- 150–250 words, 3–5 short paragraphs separated by a blank line. Clear and friendly, like a good news story for learners, not a word list.
+- A short headline in {language_name}.
+- 2–3 comprehension questions in {language_name}, answerable from the article.
+- "glosses": every word you used that is NOT on the known-words list (dictionary form, not names), mapped to a short English meaning. Use an empty object if there are none.

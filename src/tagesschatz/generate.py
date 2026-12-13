@@ -1,0 +1,205 @@
+"""Write one article per story with the LLM, then verify and revise it.
+
+Verification is plain Python: lemmatize the draft, score its coverage, and check every
+target word appears. If coverage is below the threshold or targets are missing, send a
+targeted revision request. At most `max_rounds` LLM calls per article; the best draft wins.
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass, field
+from importlib import resources
+
+from tagesschatz.anki import Card
+from tagesschatz.coverage import Report, score
+from tagesschatz.languages import Language, Tok
+from tagesschatz.lemma import Lemmatizer
+from tagesschatz.llm import LLM
+from tagesschatz.news import Story
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "body": {"type": "string"},
+        "questions": {"type": "array", "items": {"type": "string"}},
+        "glosses": {"type": "object", "additionalProperties": {"type": "string"}},
+    },
+    "required": ["title", "body", "questions", "glosses"],
+}
+
+
+def load_prompt(name: str) -> str:
+    return (resources.files("tagesschatz") / "prompts" / f"{name}.txt").read_text()
+
+
+@dataclass
+class Article:
+    story: Story
+    targets: list[Card]
+    title: str
+    body: str
+    questions: list[str]
+    glosses: dict[str, str]
+    report: Report
+    missing: list[Card]  # targets that don't appear
+    rounds: int  # LLM calls used
+    # (start, end) character spans of target words in `body`, for highlighting
+    target_spans: list[tuple[int, int]] = field(default_factory=list)
+
+    @property
+    def unknown(self) -> list[str]:
+        return [
+            w
+            for w, _ in (
+                self.report.in_deck_unstudied + self.report.not_in_deck
+            ).most_common()
+        ]
+
+
+@dataclass
+class Check:
+    report: Report
+    missing: list[Card]
+
+
+class Writer:
+    def __init__(
+        self,
+        llm: LLM,
+        language: Language,
+        lemmatizer: Lemmatizer,
+        level: str,
+        known_words: list[str],  # display forms, for the prompt
+        known_keys: set[str],  # lowercased match keys, for scoring
+        deck_keys: set[str],
+        threshold: float = 0.95,
+        max_rounds: int = 3,
+    ):
+        self.llm = llm
+        self.language = language
+        self.lemmatizer = lemmatizer
+        self.level = level
+        self.known_list = ", ".join(known_words)
+        self.known_keys = known_keys
+        self.deck_keys = deck_keys
+        self.threshold = threshold
+        self.max_rounds = max_rounds
+        self._nlp_lock = threading.Lock()  # articles are written in parallel threads
+
+    # -- verification -------------------------------------------------------------
+
+    def _tokens(self, text: str) -> list[Tok]:
+        with self._nlp_lock:
+            return self.lemmatizer.tokens(text)
+
+    def _target_keys(self, card: Card) -> set[str]:
+        return self.language.lemma_keys(card.lemma)
+
+    def _matches(self, tok: Tok, keys: set[str]) -> bool:
+        if tok.lemma.lower() in keys or tok.text.lower() in keys:
+            return True
+        parts = (tok.lemma if "-" in tok.lemma else tok.text).split("-")
+        return len(parts) > 1 and any(
+            self.language.hyphen_part_forms(p) & keys for p in parts if p
+        )
+
+    def check(self, title: str, body: str, targets: list[Card]) -> Check:
+        tokens = self._tokens(f"{title}\n\n{body}")
+        report = score(
+            tokens,
+            known=self.known_keys,
+            function_words=self.language.function_words,
+            deck=self.deck_keys,
+            part_forms=self.language.hyphen_part_forms,
+        )
+        missing = [
+            c for c in targets
+            if not any(self._matches(t, self._target_keys(c)) for t in tokens)
+        ]  # fmt: skip
+        return Check(report, missing)
+
+    def target_spans(self, body: str, targets: list[Card]) -> list[tuple[int, int]]:
+        keys = (
+            set().union(*(self._target_keys(c) for c in targets)) if targets else set()
+        )
+        return [
+            (t.idx, t.idx + len(t.text))
+            for t in self._tokens(body)
+            if t.idx >= 0 and self._matches(t, keys)
+        ]
+
+    # -- generation ---------------------------------------------------------------
+
+    def _fill(self, name: str, **values: str) -> str:
+        return load_prompt(name).format(
+            language_name=self.language.name,
+            level=self.level,
+            level_notes=self.language.level_notes.get(self.level, ""),
+            known_words=self.known_list,
+            **values,
+        )
+
+    @staticmethod
+    def _targets_text(targets: list[Card]) -> str:
+        return "\n".join(f"- {c.lemma} ({c.back})" for c in targets)
+
+    def _problems(self, chk: Check) -> str:
+        lines = []
+        if chk.report.coverage < self.threshold:
+            unknown = chk.report.in_deck_unstudied + chk.report.not_in_deck
+            words = ", ".join(w for w, _ in unknown.most_common())
+            lines.append(
+                f"- Only {chk.report.coverage:.0%} of the words are known; the goal is "
+                f"{self.threshold:.0%}. Unknown words: {words}"
+            )
+        if chk.missing:
+            lines.append(
+                "- These target words are missing: "
+                + ", ".join(c.lemma for c in chk.missing)
+            )
+        return "\n".join(lines)
+
+    def write(self, story: Story, targets: list[Card]) -> Article:
+        draft = self.llm.complete(
+            self._fill(
+                "article",
+                story_title=story.title,
+                story_facts=story.facts,
+                targets=self._targets_text(targets),
+            ),
+            schema=SCHEMA,
+        )
+        best: tuple | None = None
+        for rounds in range(1, self.max_rounds + 1):
+            chk = self.check(draft["title"], draft["body"], targets)
+            good = chk.report.coverage >= self.threshold and not chk.missing
+            rank = (good, -len(chk.missing), chk.report.coverage)
+            if best is None or rank > best[0]:
+                best = (rank, draft, chk, rounds)
+            if good or rounds == self.max_rounds:
+                break
+            draft = self.llm.complete(
+                self._fill(
+                    "revise",
+                    title=draft["title"],
+                    body=draft["body"],
+                    problems=self._problems(chk),
+                    targets=", ".join(c.lemma for c in targets),
+                ),
+                schema=SCHEMA,
+            )
+        _, draft, chk, _ = best
+        return Article(
+            story=story,
+            targets=targets,
+            title=draft["title"],
+            body=draft["body"].strip(),
+            questions=list(draft.get("questions", [])),
+            glosses=dict(draft.get("glosses", {})),
+            report=chk.report,
+            missing=chk.missing,
+            rounds=rounds,
+            target_spans=self.target_spans(draft["body"].strip(), targets),
+        )

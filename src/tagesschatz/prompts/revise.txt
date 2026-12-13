@@ -1,0 +1,20 @@
+Revise this {language_name} learner article (CEFR {level}). Keep the facts, the length (150–250 words) and the overall story.
+
+CURRENT VERSION
+Headline: {title}
+
+{body}
+
+PROBLEMS TO FIX
+{problems}
+
+Replace the unknown words with words from the known-words list below, or with a simple paraphrase. Keep the target words. Names, numbers and basic function words are fine. If a word really can't be replaced, keep it at most once and add it to "glosses".
+
+Target words (use each at least once): {targets}
+
+Grammar for {level}: {level_notes}
+
+Known words:
+{known_words}
+
+Return the complete revised article: headline, body, 2–3 comprehension questions, and "glosses" for every remaining word that is not on the known-words list.
