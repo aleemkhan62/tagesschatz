@@ -13,6 +13,7 @@ class AnkiConfig:
     deck: str
     word_field: str
     back_field: str
+    rank_field: str | None = None
     collection: Path | None = None
     known_interval: int = 21
     new_per_day: int = 20
@@ -23,6 +24,7 @@ class Config:
     language: str
     level: str
     anki: AnkiConfig
+    targets_per_day: int
     coverage_threshold: float
     data_dir: Path
     out_dir: Path
@@ -42,6 +44,7 @@ def load(path: Path) -> Config:
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
         anki=AnkiConfig(**anki),
+        targets_per_day=raw.get("articles", {}).get("targets_per_day", 24),
         coverage_threshold=raw.get("coverage", {}).get("threshold", 0.95),
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),

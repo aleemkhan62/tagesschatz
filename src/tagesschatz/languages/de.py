@@ -41,6 +41,16 @@ def lemma_keys(lemma: str) -> set[str]:
     return {key, key + "r" if key.endswith("e") else key + "er"}
 
 
+def hyphen_part_forms(part: str) -> set[str]:
+    """Easy-German news hyphenates compounds ("Regierungs-Chef", "Welt-Krieg").
+    A first part may carry a linking -s ("Regierungs" -> "Regierung")."""
+    key = part.lower()
+    forms = {key}
+    if key.endswith("s") and len(key) > 4:
+        forms.add(key[:-1])
+    return forms
+
+
 def merge_tokens(doc: Doc) -> list[Tok]:
     """Rejoin separable verbs: "Ich rufe dich an" -> lemma "anrufen" on "rufe".
 
@@ -89,6 +99,7 @@ GERMAN = Language(
     spacy_model="de_core_news_md",
     normalize_card_entry=normalize_card_entry,
     lemma_keys=lemma_keys,
+    hyphen_part_forms=hyphen_part_forms,
     merge_tokens=merge_tokens,
     function_words=FUNCTION_WORDS,
 )

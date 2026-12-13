@@ -143,3 +143,72 @@ def test_copy_collection_reads_source_readonly(tmp_path):
     dst = anki.copy_collection(src, tmp_path / "data" / "copy.anki2")
     assert src.read_bytes() == before
     assert sqlite3.connect(dst).execute("select count(*) from cards").fetchone() == (1,)
+
+
+def test_pick_targets_overdue_first_then_new_then_due_today(tmp_path):
+    conn = make_collection(
+        tmp_path / "c.anki2",
+        [
+            ("heute", DECK, 2, 2, 10, TODAY),  # due today, not overdue
+            ("etwas", DECK, 2, 2, 10, TODAY - 3),  # 3 days overdue
+            ("sehr", DECK, 2, 2, 10, TODAY - 9),  # 9 days overdue
+            ("neu", DECK, 0, 0, 0, 1),  # new today
+        ],
+    )
+    cards = anki.load_cards(
+        conn,
+        GERMAN,
+        deck="Deutsch",
+        word_field="Word",
+        back_field="Definition 1",
+        new_per_day=5,
+        now=NOW,
+    )
+    assert [c.lemma for c in anki.pick_targets(cards, 10)] == [
+        "sehr",
+        "etwas",
+        "neu",
+        "heute",
+    ]
+    assert [c.lemma for c in anki.pick_targets(cards, 2)] == ["sehr", "etwas"]
+
+
+def test_pick_targets_breaks_ties_by_frequency_rank(tmp_path):
+    # make_collection puts the card's position in the "Rank" field: 1, 2, 3
+    conn = make_collection(
+        tmp_path / "c.anki2",
+        [
+            ("selten", DECK, 2, 2, 10, TODAY - 5),
+            ("oft", DECK, 2, 2, 10, TODAY - 5),
+            ("mittel", DECK, 2, 2, 10, TODAY - 5),
+        ],
+    )
+    conn.execute(
+        "update notes set flds = replace(flds, '1\x1fselten', '900\x1fselten')"
+    )
+    cards = anki.load_cards(
+        conn,
+        GERMAN,
+        deck="Deutsch",
+        word_field="Word",
+        back_field="Definition 1",
+        rank_field="Rank",
+        now=NOW,
+    )
+    assert [c.lemma for c in anki.pick_targets(cards, 3)] == ["oft", "mittel", "selten"]
+
+
+def test_pick_targets_one_card_per_lemma(tmp_path):
+    conn = make_collection(
+        tmp_path / "c.anki2",
+        [("laut", DECK, 2, 2, 10, TODAY - 2), ("laut", DECK, 2, 2, 10, TODAY - 1)],
+    )
+    cards = anki.load_cards(
+        conn,
+        GERMAN,
+        deck="Deutsch",
+        word_field="Word",
+        back_field="Definition 1",
+        now=NOW,
+    )
+    assert len(anki.pick_targets(cards, 5)) == 1

@@ -43,6 +43,10 @@ def default_lemma_keys(lemma: str) -> set[str]:
     return {lemma.lower()}
 
 
+def default_part_forms(part: str) -> set[str]:
+    return {part.lower()}
+
+
 def default_merge(doc: Doc) -> list[Tok]:
     return [Tok(t.text, t.lemma_, t.pos_) for t in doc if not t.is_space]
 
@@ -56,6 +60,8 @@ class Language:
     normalize_card_entry: Callable[[str], str] = default_normalize
     # Deck lemma -> lowercased forms to match in text (to bridge deck vs spaCy conventions)
     lemma_keys: Callable[[str], set[str]] = default_lemma_keys
+    # One part of a hyphenated word -> lowercased forms to look up ("Regierungs-Chef")
+    hyphen_part_forms: Callable[[str], set[str]] = default_part_forms
     # Language-specific token fixes before lemma lookup (e.g. German separable verbs)
     merge_tokens: Callable[[Doc], list[Tok]] = default_merge
     # Lowercased lemmas/forms that always count as known (articles, pronouns, ...)

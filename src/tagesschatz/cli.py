@@ -24,6 +24,7 @@ def load_cards(cfg: config.Config) -> list[anki.Card]:
             deck=a.deck,
             word_field=a.word_field,
             back_field=a.back_field,
+            rank_field=a.rank_field,
             known_interval=a.known_interval,
             new_per_day=a.new_per_day,
         )
@@ -62,15 +63,21 @@ def cmd_deck(cfg: config.Config, args: argparse.Namespace) -> None:
     print(f"  new today    {counts[anki.NEW_TODAY]:>5}")
     print(f"  not started  {counts[anki.NEW]:>5}")
 
-    for bucket, title in ((anki.NEW_TODAY, "New today"), (anki.DUE, "Due today")):
-        words = [c for c in cards if c.bucket == bucket]
-        if not words:
-            continue
-        print(f"\n{title}:")
-        for c in words[: args.limit]:
-            print(f"  {c.lemma:<22} {c.back}")
-        if len(words) > args.limit:
-            print(f"  … and {len(words) - args.limit} more")
+    overdue = sum(c.overdue > 0 for c in cards)
+    if overdue:
+        print(f"\n  {overdue} reviews are overdue: they come first, before new words.")
+
+    targets = anki.pick_targets(cards, cfg.targets_per_day)
+    if targets:
+        print(f"\nToday's target words ({len(targets)}):")
+        for c in targets:
+            if c.overdue:
+                why = f"{c.overdue} days overdue"
+            elif c.bucket == anki.NEW_TODAY:
+                why = "new"
+            else:
+                why = "due today"
+            print(f"  {c.lemma:<20} {c.back[:32]:<34} {why}")
 
 
 def _top(counter, n: int) -> str:
@@ -87,6 +94,7 @@ def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
         known=anki.studied_lemmas(cards, language),
         function_words=language.function_words,
         deck=anki.deck_lemmas(cards, language),
+        part_forms=language.hyphen_part_forms,
     )
     print(
         f"You know {report.coverage:.1%} of this text "
@@ -119,7 +127,6 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("deck", help="show how many words you know, and today's words")
-    p.add_argument("--limit", type=int, default=20, help="words to list per group")
     p.set_defaults(func=cmd_deck)
 
     p = sub.add_parser("coverage", help="how much of a text you already know")

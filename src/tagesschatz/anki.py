@@ -36,6 +36,8 @@ class Card:
     back: str  # the meaning, e.g. "discovery"
     bucket: str
     interval: int  # days; 0 for new cards
+    overdue: int = 0  # days past due (reviews only); 0 if due today or not due
+    rank: int | None = None  # frequency rank from `rank_field`, if configured
 
 
 def default_collection_path(profile: str) -> Path:
@@ -105,6 +107,15 @@ def _field_ords(conn: sqlite3.Connection, name: str) -> dict[int, int]:
     return dict(rows.fetchall())
 
 
+def _overdue_days(queue: int, due: int, today: int) -> int:
+    return max(0, today - due) if queue in (2, 3) else 0
+
+
+def _rank(text: str) -> int | None:
+    text = text.strip()
+    return int(text) if text.isdigit() else None
+
+
 def _is_due(queue: int, due: int, today: int, day_end: int) -> bool:
     if queue == 1:  # intraday learning: `due` is a unix timestamp
         return due < day_end
@@ -119,6 +130,7 @@ def load_cards(
     deck: str,
     word_field: str,
     back_field: str,
+    rank_field: str | None = None,
     known_interval: int = 21,
     new_per_day: int = 20,
     now: float | None = None,
@@ -126,6 +138,7 @@ def load_cards(
     dids = deck_ids(conn, deck)
     word_ords = _field_ords(conn, word_field)
     back_ords = _field_ords(conn, back_field)
+    rank_ords = _field_ords(conn, rank_field) if rank_field else {}
     today, day_end = today_number(conn, now)
     day_start_ms = (day_end - 86400) * 1000
 
@@ -172,7 +185,11 @@ def load_cards(
             bucket = KNOWN
         else:
             bucket = YOUNG
-        cards.append(Card(cid, nid, word, lemma, back, bucket, max(ivl, 0)))
+        rank = _rank(fields[rank_ords[mid]]) if mid in rank_ords else None
+        overdue = _overdue_days(queue, due, today) if bucket == DUE else 0
+        cards.append(
+            Card(cid, nid, word, lemma, back, bucket, max(ivl, 0), overdue, rank)
+        )
 
     if skipped_notetypes:
         print(
@@ -197,3 +214,33 @@ def studied_lemmas(cards: list[Card], language: Language) -> set[str]:
 
 def deck_lemmas(cards: list[Card], language: Language) -> set[str]:
     return {k for c in cards for k in language.lemma_keys(c.lemma)}
+
+
+def pick_targets(cards: list[Card], n: int) -> list[Card]:
+    """Today's words to work into articles, most urgent first, one card per lemma.
+
+    1. Overdue reviews: most overdue first, then most frequent (lowest rank).
+    2. Today's new cards, in Anki's order.
+    3. Reviews due exactly today, most frequent first.
+
+    While there is a backlog, (1) fills every slot; once it is cleared, new words lead.
+    """
+
+    def priority(card: Card) -> tuple:
+        rank = card.rank if card.rank is not None else float("inf")
+        if card.bucket == DUE and card.overdue > 0:
+            return (0, -card.overdue, rank)
+        if card.bucket == NEW_TODAY:
+            return (1, 0, 0)  # sorted() is stable: keeps Anki's new-card order
+        return (2, 0, rank)
+
+    candidates = [c for c in cards if c.bucket in (DUE, NEW_TODAY)]
+    picked: list[Card] = []
+    seen: set[str] = set()
+    for card in sorted(candidates, key=priority):
+        if card.lemma.lower() not in seen:
+            seen.add(card.lemma.lower())
+            picked.append(card)
+        if len(picked) == n:
+            break
+    return picked

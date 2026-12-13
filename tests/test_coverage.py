@@ -55,3 +55,26 @@ def test_empty_text_is_fully_covered():
 def test_seen_records_studied_words():
     r = score(toks(("Hunde", "Hund", "NOUN"), ("Hund", "Hund", "NOUN")), known={"hund"})
     assert r.seen == {"hund": 2}
+
+
+def test_hyphenated_word_known_if_every_part_is():
+    r = score(toks(("Welt-Krieg", "Welt-Krieg", "NOUN")), known={"welt", "krieg"})
+    assert r.coverage == 1.0
+    assert r.seen == {"welt": 1, "krieg": 1}
+
+
+def test_hyphenated_word_unknown_if_a_part_is_not():
+    r = score(toks(("Pflege-Heim", "Pflege-Heim", "NOUN")), known={"heim"})
+    assert r.coverage == 0.0
+    assert r.not_in_deck == {"Pflege-Heim": 1}
+
+
+def test_hyphen_part_forms_hook():
+    from tagesschatz.languages.de import hyphen_part_forms
+
+    r = score(
+        toks(("Regierungs-Chef", "Regierungs-Chef", "NOUN")),
+        known={"regierung", "chef"},
+        part_forms=hyphen_part_forms,
+    )
+    assert r.coverage == 1.0

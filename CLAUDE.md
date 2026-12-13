@@ -76,6 +76,8 @@ pipeline. Goal is *not* a plugin framework — keep it to one dataclass and plai
     (German: strip der/die/das, plural notes like ", -e"; Spanish later: el/la/los/las)
   - `lemma_keys(lemma) -> set[str]` — forms of a deck lemma to match in text (German:
     spaCy lemmatizes adjectives to an -er form, "viele" → *vieler*, while the deck says *viel*)
+  - `hyphen_part_forms(part) -> set[str]` — forms of one part of a hyphenated word
+    (German: easy-language news writes "Regierungs-Chef"; strip the linking -s)
   - `merge_tokens(doc)` — language-specific token fixes before lemma lookup
     (German: rejoin separable verbs via the `svp` dependency; default: no-op)
   - `function_words: set[str]` — always counted as known
@@ -106,8 +108,9 @@ Rules:
 3. **News** (`news.py`) — fetch the language profile's RSS feeds (German: e.g. Tagesschau,
    DW, Deutschlandfunk Nachrichtenleicht — verify current feed URLs), filter by topic,
    pick 2–3.
-4. **Generate** (`generate.py`) — prompt Claude with: the story facts, 8–12 target `due`
-   words, the full known-lemma list as allowed vocabulary, level guidance (B1: present,
+4. **Generate** (`generate.py`) — prompt Claude with: the story facts, 8–12 target words
+   from `anki.pick_targets` (overdue reviews first, most overdue first; then today's new
+   cards; then reviews due today; ties by frequency rank), the full known-lemma list as allowed vocabulary, level guidance (B1: present,
    Perfekt, simple Nebensätze; avoid Konjunktiv I, Passiv-heavy news style), 150–250 words.
 5. **Verify & rewrite** (`coverage.py`) — lemmatize the output; coverage =
    known tokens / content tokens (exclude punctuation, numbers, proper nouns; count a

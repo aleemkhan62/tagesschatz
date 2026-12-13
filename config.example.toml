@@ -9,8 +9,12 @@ profile = "User 1"
 deck = "English-Deutsch (Sorted by Frequency)"   # subdecks are included
 word_field = "Word"            # the field holding the target-language word
 back_field = "Definition 1"    # the meaning, shown as a tooltip later
+rank_field = "Rank"            # optional: frequency rank, breaks ties between targets
 known_interval = 21            # review interval (days) at which a word counts as "known"
 new_per_day = 20               # your deck's "New cards/day" setting
+
+[articles]
+targets_per_day = 24           # Anki words to work into the day's articles (8 per article)
 
 [coverage]
 threshold = 0.95               # target share of known words in generated articles
