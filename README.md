@@ -62,6 +62,24 @@ Your normal Claude sign-in can expire, so for unattended runs make a long-lived 
 run `claude setup-token`, then save just the token to `~/.config/tagesschatz/claude-token`
 (`chmod 600`). It stays outside the repo.
 
+**Reading on your phone (private site)**
+
+The pages can be pushed to a private GitHub repo that Cloudflare Pages serves, with
+Cloudflare Access letting in only your email address (free, no domain needed):
+
+1. Create a private GitHub repo, e.g. `tagesschatz-papers`, and set
+   `repo = "git@github.com:<you>/tagesschatz-papers.git"` under `[publish]`. Make a
+   deploy key (`ssh-keygen -t ed25519 -N "" -f ~/.config/tagesschatz/deploy_key`) and
+   add the `.pub` under the repo's **Settings → Deploy keys**, with write access.
+   Run `uv run tagesschatz publish` once; after that every new paper is pushed.
+2. Cloudflare: **Workers & Pages → Create → Pages → Import an existing Git repository**,
+   pick only that repo, framework *None*, no build command, output directory `/`.
+3. **Zero Trust → Access → Applications → Self-hosted**, covering both
+   `<project>.pages.dev` and `*.<project>.pages.dev` (each deploy also gets a preview
+   URL). Policy: *Allow*, *Emails* = yours; login by one-time PIN; long session.
+
+Check it in a private window, then add it to your phone's home screen.
+
 **What's in my deck today?**
 
 ```sh
@@ -132,6 +150,7 @@ All settings are in `config.toml`. The main ones:
 | `articles.min_count` / `max_count` | Articles per day: enough for the day's due words, between these (default 3–6) |
 | `articles.topics` | News sections, in order: `domestic`, `world`, `culture`, or your own |
 | `[feeds]` | Your own topics' RSS feeds, in any language (e.g. US news, written up in German) |
+| `publish.repo` | Optional git repo the pages are pushed to after each paper |
 | `llm.model` | `opus` by default; `sonnet` uses less of your plan |
 
 ## Development

@@ -34,6 +34,7 @@ class Config:
     coverage_threshold: float
     data_dir: Path
     out_dir: Path
+    publish_repo: str | None = None  # git URL the pages are pushed to, if any
 
 
 def load(path: Path) -> Config:
@@ -61,4 +62,5 @@ def load(path: Path) -> Config:
         coverage_threshold=raw.get("coverage", {}).get("threshold", 0.95),
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),
+        publish_repo=raw.get("publish", {}).get("repo"),
     )

@@ -63,3 +63,31 @@ def test_sync_opens_then_closes_anki(monkeypatch):
     monkeypatch.setattr(sync.os, "kill", lambda pid, sig: running.remove(pid))
     assert sync.sync(open_wait=0) == "Synced Anki (opened and closed it)."
     assert calls == ["open"] and not running
+
+
+def test_publish_copies_pages_commits_and_pushes(tmp_path, monkeypatch):
+    import subprocess
+
+    from tagesschatz.publish import publish
+
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "index.html").write_text("<h1>index</h1>")
+    (out / "2026-12-19.html").write_text("<p>paper</p>")
+    (out / "2026-12-19.json").write_text("{}")  # stays local
+    work = tmp_path / "publish"
+    for var in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{var}_NAME", "test")
+        monkeypatch.setenv(f"GIT_{var}_EMAIL", "test@example.com")
+
+    assert publish(out, str(remote), work).startswith("Published 2 page(s)")
+    assert publish(out, str(remote), work) == "Site already up to date."
+    files = subprocess.run(
+        ["git", "--git-dir", str(remote), "ls-tree", "--name-only", "main"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert files == ["2026-12-19.html", "index.html"]

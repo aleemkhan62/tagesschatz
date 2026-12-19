@@ -214,6 +214,8 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
         miss = f", missing {len(a.missing)}" if a.missing else ""
         print(f"  {a.report.coverage:.1%} known, {a.rounds} draft(s){miss}: {a.title}")
     print(f"\nWrote {out} ({n} target-word exposures logged)")
+    if cfg.publish_repo:
+        print(publish_pages(cfg))
     if args.open:
         open_in_browser(out)
 
@@ -222,6 +224,18 @@ def open_in_browser(path: Path) -> None:
     import webbrowser
 
     webbrowser.open(path.resolve().as_uri())
+
+
+def publish_pages(cfg: config.Config) -> str:
+    from tagesschatz.publish import publish
+
+    return publish(cfg.out_dir, cfg.publish_repo, cfg.data_dir / "publish")
+
+
+def cmd_publish(cfg: config.Config, args: argparse.Namespace) -> None:
+    if not cfg.publish_repo:
+        raise SystemExit("Set repo under [publish] in the config first.")
+    print(publish_pages(cfg))
 
 
 def cmd_render(cfg: config.Config, args: argparse.Namespace) -> None:
@@ -288,6 +302,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("render", help="rebuild the HTML pages from saved days (no LLM)")
     p.add_argument("--open", action="store_true", help="open the newest page")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("publish", help="push the pages to the [publish] repo")
+    p.set_defaults(func=cmd_publish)
 
     p = sub.add_parser(
         "schedule", help="make the paper automatically every day (macOS)"

@@ -38,3 +38,9 @@ threshold = 0.95               # target share of known words in generated articl
 [paths]
 data = "data"                  # collection copy and logs (gitignored)
 out = "out"                    # generated pages (gitignored)
+
+[publish]
+# Optional: push the pages to a private git repo after each paper, e.g. one that
+# Cloudflare Pages deploys from (see README). Pushes use the deploy key
+# ~/.config/tagesschatz/deploy_key if it exists.
+# repo = "git@github.com:<you>/tagesschatz-papers.git"
