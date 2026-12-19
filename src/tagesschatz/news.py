@@ -1,4 +1,4 @@
-"""Today's stories from the language profile's RSS feeds."""
+"""Today's stories from RSS feeds (the language profile's, plus any in config)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import hashlib
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 
@@ -14,6 +14,8 @@ from tagesschatz.languages.base import clean_field
 
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 MAX_FACTS_CHARS = 2500
+# Below this, a feed gave only a teaser (common for US feeds): fetch the article page
+MIN_FACTS_CHARS = 800
 # Live tickers and blogs change by the minute: a retelling of one is stale on arrival
 LIVE_MARKERS = ("liveticker", "liveblog", "/live-")
 
@@ -29,7 +31,7 @@ class Story:
     id: str
     topic: str
     title: str
-    facts: str  # the feed's summary, plus its longer content when it has one
+    facts: str  # the feed's summary and content, or the article page's text
     url: str
     published: datetime
 
@@ -53,6 +55,20 @@ def parse_feed(xml: bytes, topic: str) -> list[Story]:
         sid = hashlib.sha1(url.encode()).hexdigest()[:10]
         stories.append(Story(sid, topic, title, facts, url, published))
     return stories
+
+
+def with_full_text(story: Story) -> Story:
+    """If the feed only had a teaser, use the article page's text instead."""
+    if len(story.facts) >= MIN_FACTS_CHARS:
+        return story
+    import trafilatura
+
+    html = trafilatura.fetch_url(story.url)
+    text = (trafilatura.extract(html) or "") if html else ""
+    if len(text) <= len(story.facts):
+        print(f"Warning: only a short summary for {story.url}", file=sys.stderr)
+        return story
+    return replace(story, facts=text[:MAX_FACTS_CHARS])
 
 
 def fetch(url: str) -> bytes:

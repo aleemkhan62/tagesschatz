@@ -24,9 +24,11 @@ class Config:
     language: str
     level: str
     anki: AnkiConfig
-    targets_per_day: int
-    article_count: int
+    words_per_article: int
+    min_articles: int
+    max_articles: int
     topics: list[str]
+    feeds: dict[str, list[str]]  # extra or replacement feeds per topic
     max_rounds: int
     model: str
     coverage_threshold: float
@@ -49,9 +51,11 @@ def load(path: Path) -> Config:
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
         anki=AnkiConfig(**anki),
-        targets_per_day=articles.get("targets_per_day", 24),
-        article_count=articles.get("count", 3),
+        words_per_article=articles.get("words_per_article", 8),
+        min_articles=articles.get("min_count", 3),
+        max_articles=articles.get("max_count", 6),
         topics=articles.get("topics", ["domestic", "world", "culture"]),
+        feeds=raw.get("feeds", {}),
         max_rounds=articles.get("max_rounds", 3),
         model=raw.get("llm", {}).get("model", "opus"),
         coverage_threshold=raw.get("coverage", {}).get("threshold", 0.95),

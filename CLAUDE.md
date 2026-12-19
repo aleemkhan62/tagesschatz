@@ -109,7 +109,8 @@ Rules:
 3. **News** (`news.py`) — fetch the language profile's RSS feeds (German: e.g. Tagesschau,
    DW, Deutschlandfunk Nachrichtenleicht — verify current feed URLs), filter by topic,
    pick 2–3.
-4. **Generate** (`generate.py`) — prompt Claude with: the story facts, 8–12 target words
+4. **Generate** (`generate.py`) — one article per 8 due words (3–6 articles a day,
+   configurable); prompt Claude with: the story facts, 8 target words
    from `anki.pick_targets` (overdue reviews first, most overdue first; then today's new
    cards; then reviews due today; ties by frequency rank), the full known-lemma list as allowed vocabulary, level guidance (B1: present,
    Perfekt, simple Nebensätze; avoid Konjunktiv I, Passiv-heavy news style), 150–250 words.

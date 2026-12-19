@@ -133,3 +133,21 @@ def test_live_tickers_are_skipped():
     assert is_live("Jetzt live - Hoffenheim führt", "https://www.sportschau.de/x")
     assert is_live("Bayern", "https://www.sportschau.de/fussball/ma1/liveticker")
     assert not is_live("Papst will neue Kardinäle ernennen", "https://x/papst-100.html")
+
+
+def test_with_full_text_fetches_page_only_for_teasers(monkeypatch):
+    import sys
+    import types
+    from datetime import UTC, datetime
+
+    from tagesschatz import news
+
+    page = "Full article text. " * 100
+    fake = types.SimpleNamespace(fetch_url=lambda url: "<html>", extract=lambda h: page)
+    monkeypatch.setitem(sys.modules, "trafilatura", fake)
+    now = datetime.now(UTC)
+    teaser = news.Story("a", "USA", "T", "One short sentence.", "https://x", now)
+    long = news.Story("b", "world", "T", "x" * 900, "https://y", now)
+
+    assert news.with_full_text(teaser).facts == page[: news.MAX_FACTS_CHARS]
+    assert news.with_full_text(long) is long

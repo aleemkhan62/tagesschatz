@@ -14,10 +14,20 @@ known_interval = 21            # review interval (days) at which a word counts a
 new_per_day = 20               # your deck's "New cards/day" setting
 
 [articles]
-count = 3                      # articles per day
-topics = ["domestic", "world", "culture"]   # see the language's feeds
-targets_per_day = 24           # Anki words to work into the day's articles (split evenly)
+words_per_article = 8          # Anki words worked into each article
+min_count = 3                  # articles per day, at least …
+max_count = 6                  # … and at most: more when more words are due
+topics = ["domestic", "world", "USA", "culture"]   # in this order; see [feeds]
 max_rounds = 3                 # LLM calls per article (first draft + revisions)
+
+[feeds]
+# The language's built-in topics are domestic, world and culture. Add your own topics
+# here (the name is the heading on the page); feeds may be in any language. Short
+# teaser feeds are fine: the article page itself is fetched for the facts.
+USA = [
+  "https://feeds.npr.org/1003/rss.xml",                 # NPR national news
+  "https://www.pbs.org/newshour/feeds/rss/headlines",   # PBS NewsHour
+]
 
 [llm]
 model = "opus"                 # any `claude --model` value, e.g. "sonnet" to save usage

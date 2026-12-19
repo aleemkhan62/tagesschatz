@@ -212,3 +212,11 @@ def test_pick_targets_one_card_per_lemma(tmp_path):
         now=NOW,
     )
     assert len(anki.pick_targets(cards, 5)) == 1
+
+
+def test_article_count_fits_due_words_within_bounds():
+    from tagesschatz.cli import article_count
+
+    assert article_count(0, 8, 3, 6) == 3  # quiet day: still a paper
+    assert article_count(30, 8, 3, 6) == 4  # 30 words need 4 articles
+    assert article_count(2000, 8, 3, 6) == 6  # backlog: capped

@@ -2,7 +2,7 @@ You write one short news article in {language_name} for a language learner at CE
 
 THE STORY (from today's news; use only these facts and invent nothing):
 Headline: {story_title}
-Facts:
+Facts (they may be in another language; write the article in {language_name} anyway):
 {story_facts}
 
 TARGET WORDS (the learner is studying these today). Use every one of them at least once, in any inflected form, in a natural way. Bend the angle of the story to fit them if you have to, but don't add false facts:

@@ -48,8 +48,12 @@ uv run tagesschatz schedule status             # is it loaded? last log lines
 uv run tagesschatz schedule uninstall
 ```
 
-The job runs `tagesschatz today --if-changed`, so it only makes a paper if you've reviewed
-the deck since the last one: no studying, no paper, no Claude usage. It's a launchd agent, so
+The job runs `tagesschatz today --sync --if-changed`. `--sync` first has the Anki app sync
+with AnkiWeb, so reviews from your phone count: turn on Anki's "Automatically sync on
+profile open/close", and the job opens and closes Anki if it isn't running. (If Anki is
+open, it's left alone unless the AnkiConnect add-on is installed.) Then it only makes a
+paper if you've reviewed the deck since the last one: no studying, no paper, no Claude
+usage. It's a launchd agent, so
 if the Mac is asleep at midnight it runs when it wakes up. At midnight it already uses the
 words for the Anki day that starts that morning (Anki's day starts at 4 AM). Output goes to
 `data/daily.log`.
@@ -124,8 +128,10 @@ All settings are in `config.toml`. The main ones:
 | `anki.back_field` | Field that holds the meaning |
 | `anki.rank_field` | Optional frequency-rank field, used to break ties between target words |
 | `anki.new_per_day` | Your deck's "New cards/day", to work out which new words are today's |
-| `articles.targets_per_day` | How many Anki words to work into the day's articles |
-| `articles.topics` | Which news sections to draw from |
+| `articles.words_per_article` | Anki words worked into each article (default 8) |
+| `articles.min_count` / `max_count` | Articles per day: enough for the day's due words, between these (default 3–6) |
+| `articles.topics` | News sections, in order: `domestic`, `world`, `culture`, or your own |
+| `[feeds]` | Your own topics' RSS feeds, in any language (e.g. US news, written up in German) |
 | `llm.model` | `opus` by default; `sonnet` uses less of your plan |
 
 ## Development

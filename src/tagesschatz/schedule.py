@@ -1,7 +1,7 @@
-"""Run `tagesschatz today --if-changed` daily via a macOS launchd agent.
+"""Run `tagesschatz today --sync --if-changed` daily via a macOS launchd agent.
 
 launchd rather than cron: if the Mac is asleep at the scheduled time, launchd runs the job
-when it wakes up; cron silently skips it.
+when it wakes up; cron silently skips it. caffeinate keeps the Mac awake while it runs.
 """
 
 from __future__ import annotations
@@ -49,6 +49,8 @@ def plist(repo: Path, config: Path, log: Path, hour: int, minute: int) -> dict:
     return {
         "Label": LABEL,
         "ProgramArguments": [
+            "/usr/bin/caffeinate",
+            "-i",
             uv,
             "run",
             "--project",
@@ -57,6 +59,7 @@ def plist(repo: Path, config: Path, log: Path, hour: int, minute: int) -> dict:
             "--config",
             str(config),
             "today",
+            "--sync",
             "--if-changed",
         ],
         "WorkingDirectory": str(repo),
@@ -83,7 +86,8 @@ def install(repo: Path, config: Path, log: Path, at: str) -> None:
     PLIST.write_bytes(plistlib.dumps(plist(repo, config, log, hour, minute)))
     subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST)], check=True)
     print(
-        f"Scheduled daily at {hour:02d}:{minute:02d} (only if you've reviewed the deck)."
+        f"Scheduled daily at {hour:02d}:{minute:02d}: sync Anki, then write the paper "
+        "if you've reviewed the deck."
     )
     print(f"  Job:  {PLIST}")
     print(f"  Log:  {log}")

@@ -45,6 +45,19 @@ def load_cards(
             conn.close()
 
 
+def article_count(due: int, per_article: int, lo: int, hi: int) -> int:
+    """Enough articles to fit today's due words, between lo and hi."""
+    return max(lo, min(hi, -(-due // per_article)))
+
+
+def day_plan(cfg: config.Config, cards, articles: int | None = None):
+    """(number of articles, target cards) for today."""
+    per = cfg.words_per_article
+    due = anki.pick_targets(cards, per * (articles or cfg.max_articles))
+    n = articles or article_count(len(due), per, cfg.min_articles, cfg.max_articles)
+    return n, due[: n * per]
+
+
 def read_text(source: str) -> str:
     if source == "-":
         return sys.stdin.read()
@@ -80,9 +93,9 @@ def cmd_deck(cfg: config.Config, args: argparse.Namespace) -> None:
     if overdue:
         print(f"\n  {overdue} reviews are overdue: they come first, before new words.")
 
-    targets = anki.pick_targets(cards, cfg.targets_per_day)
+    n, targets = day_plan(cfg, cards)
     if targets:
-        print(f"\nToday's target words ({len(targets)}):")
+        print(f"\nToday's target words ({len(targets)}, {n} articles):")
         for c in targets:
             if c.overdue:
                 why = f"{c.overdue} days overdue"
@@ -136,8 +149,11 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
     from tagesschatz.log import log_exposures
 
     language = get_language(cfg.language)
-    count = args.articles or cfg.article_count
     today = date.today()
+    if args.sync:
+        from tagesschatz.sync import sync
+
+        print(f"{datetime.now():%Y-%m-%d %H:%M} {sync()}", flush=True)
     conn = open_collection(cfg)
     try:
         last_review = anki.last_review_ms(conn, cfg.anki.deck)
@@ -152,15 +168,23 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
         cards = load_cards(cfg, conn, now=now)
     finally:
         conn.close()
-    targets = anki.pick_targets(cards, cfg.targets_per_day)
+    count, targets = day_plan(cfg, cards, args.articles)
 
-    print("Fetching news …", file=sys.stderr)
-    stories = news.pick(
-        news.fetch_stories(language.feeds, cfg.topics), cfg.topics, count
-    )
+    print(f"Fetching news for {count} articles …", file=sys.stderr)
+    feeds = language.feeds | cfg.feeds
+    unknown = [t for t in cfg.topics if t not in feeds]
+    if unknown:
+        raise SystemExit(
+            f"Unknown topic(s) {unknown}: add feeds for them under [feeds] in the "
+            f"config, or use one of {sorted(feeds)}"
+        )
+    picked = news.pick(news.fetch_stories(feeds, cfg.topics), cfg.topics, count)
+    stories = [news.with_full_text(s) for s in picked]
     if not stories:
         raise SystemExit("No fresh stories found in the feeds.")
-    # Deal the target words out round-robin, so each article gets a fair share
+    # Deal the target words out round-robin, so each article gets a fair share;
+    # if the feeds had fewer stories, the least urgent words wait for tomorrow
+    targets = targets[: len(stories) * cfg.words_per_article]
     per_article = [targets[i :: len(stories)] for i in range(len(stories))]
 
     studied = [c for c in cards if c.bucket in anki.STUDIED]
@@ -177,7 +201,7 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
     )
     for s in stories:
         print(f"Writing: {s.title}", file=sys.stderr)
-    with ThreadPoolExecutor(max_workers=len(stories)) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         articles = list(pool.map(writer.write, stories, per_article))
 
     out = render.write_day(
@@ -242,9 +266,18 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_coverage)
 
     p = sub.add_parser("today", help="write today's newspaper")
-    p.add_argument("--articles", type=int, help="how many articles (default: config)")
+    p.add_argument(
+        "--articles",
+        type=int,
+        help="how many articles (default: enough for today's words)",
+    )
     p.add_argument("--model", help="claude model (default: config)")
     p.add_argument("--open", action="store_true", help="open the result when done")
+    p.add_argument(
+        "--sync",
+        action="store_true",
+        help="have the Anki app sync with AnkiWeb first (macOS)",
+    )
     p.add_argument(
         "--if-changed",
         action="store_true",
