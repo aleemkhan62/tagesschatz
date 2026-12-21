@@ -39,6 +39,7 @@ def load_cards(
             known_interval=a.known_interval,
             new_per_day=a.new_per_day,
             now=now,
+            lapse_lookback_days=cfg.lapse_lookback_days,
         )
     finally:
         if own:
@@ -53,9 +54,18 @@ def article_count(due: int, per_article: int, lo: int, hi: int) -> int:
 def day_plan(cfg: config.Config, cards, articles: int | None = None):
     """(number of articles, target cards) for today."""
     per = cfg.words_per_article
-    due = anki.pick_targets(cards, per * (articles or cfg.max_articles))
-    n = articles or article_count(len(due), per, cfg.min_articles, cfg.max_articles)
-    return n, due[: n * per]
+    due_window = cfg.due_window_days
+    pool = anki.pick_targets(
+        cards, per * (articles or cfg.max_articles), due_window=due_window
+    )
+    if articles is not None:
+        n = articles
+    elif cfg.count_basis == "lapses":
+        basis = sum(1 for c in pool if anki.is_upcoming_lapse(c, due_window))
+        n = article_count(basis, per, cfg.min_articles, cfg.max_articles)
+    else:
+        n = article_count(len(pool), per, cfg.min_articles, cfg.max_articles)
+    return n, pool[: n * per]
 
 
 def read_text(source: str) -> str:
@@ -75,34 +85,59 @@ def read_text(source: str) -> str:
     return path.read_text()
 
 
+def _target_reason(card: anki.Card, due_window: int) -> str:
+    if anki.is_upcoming_lapse(card, due_window):
+        assert card.lapsed_days_ago is not None and card.due_in is not None
+        kind = "missed" if card.lapsed_review else "new miss"
+        if card.lapsed_days_ago == 0:
+            when = "today"
+        elif card.lapsed_days_ago == 1:
+            when = "yesterday"
+        else:
+            when = f"{card.lapsed_days_ago}d ago"
+        if card.due_in < 0:
+            due = f"{-card.due_in}d overdue"
+        elif card.due_in == 0:
+            due = "due today"
+        elif card.due_in == 1:
+            due = "due tomorrow"
+        else:
+            due = f"due in {card.due_in}d"
+        return f"{kind} {when}, {due}"
+    if card.overdue:
+        return f"{card.overdue} days overdue"
+    if card.bucket == anki.NEW_TODAY:
+        return "new"
+    return "due today"
+
+
 def cmd_deck(cfg: config.Config, args: argparse.Namespace) -> None:
     cards = load_cards(cfg)
     counts = anki.bucket_counts(cards)
     studied = [c for c in cards if c.bucket != anki.NEW and c.bucket != anki.NEW_TODAY]
     mature = sum(c.interval >= cfg.anki.known_interval for c in studied)
+    lapsed = [c for c in cards if anki.is_upcoming_lapse(c, cfg.due_window_days)]
+    lapsed_recent = sum(
+        1 for c in lapsed if c.lapsed_review and (c.lapsed_days_ago or 0) <= 1
+    )
     print(f"{cfg.anki.deck}: {len(cards)} cards\n")
     print(
         f"  studied      {len(studied):>5}   ({mature} with interval ≥ "
         f"{cfg.anki.known_interval} days)"
     )
+    print(
+        f"  missed soon  {len(lapsed):>5}   ({lapsed_recent} review lapses from "
+        f"yesterday/today, due ≤ +{cfg.due_window_days}d)"
+    )
     print(f"  due today    {counts[anki.DUE]:>5}   (reviews and learning steps)")
     print(f"  new today    {counts[anki.NEW_TODAY]:>5}")
     print(f"  not started  {counts[anki.NEW]:>5}")
-
-    overdue = sum(c.overdue > 0 for c in cards)
-    if overdue:
-        print(f"\n  {overdue} reviews are overdue: they come first, before new words.")
 
     n, targets = day_plan(cfg, cards)
     if targets:
         print(f"\nToday's target words ({len(targets)}, {n} articles):")
         for c in targets:
-            if c.overdue:
-                why = f"{c.overdue} days overdue"
-            elif c.bucket == anki.NEW_TODAY:
-                why = "new"
-            else:
-                why = "due today"
+            why = _target_reason(c, cfg.due_window_days)
             print(f"  {c.lemma:<20} {c.back[:32]:<34} {why}")
 
 
@@ -132,7 +167,12 @@ def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
         print(f"\nIn your deck, not studied yet: {_top(report.in_deck_unstudied, n)}")
     if report.not_in_deck:
         print(f"\nNot in your deck: {_top(report.not_in_deck, n)}")
-    today = [c for c in cards if c.bucket in (anki.DUE, anki.NEW_TODAY)]
+    today = [
+        c
+        for c in cards
+        if anki.is_upcoming_lapse(c, cfg.due_window_days)
+        or c.bucket in (anki.DUE, anki.NEW_TODAY)
+    ]
     today_keys = {k for c in today for k in language.lemma_keys(c.lemma)}
     hits = sorted(w for w in report.seen if w in today_keys)
     if hits:

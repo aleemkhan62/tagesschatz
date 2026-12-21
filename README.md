@@ -102,8 +102,12 @@ Today's target words (24):
   ...
 ```
 
-Target words are picked in this order: overdue reviews (most overdue first), then
-today's new cards, then reviews due today. Ties go to the more frequent word.
+Target words are picked in this order: review/relearn lapses from yesterday (or today)
+due within `due_window_days` (default: today, tomorrow, or the day after), then
+initial-learning misses from yesterday, then older recent lapses (within
+`lapse_lookback_days`, default 7 days), then overdue reviews, then reviews due today,
+and finally today's new cards as a last-resort fallback. Ties go to cards due sooner,
+missed more times, and more frequent words.
 
 **How much of this article would I understand?**
 
@@ -147,7 +151,10 @@ All settings are in `config.toml`. The main ones:
 | `anki.rank_field` | Optional frequency-rank field, used to break ties between target words |
 | `anki.new_per_day` | Your deck's "New cards/day", to work out which new words are today's |
 | `articles.words_per_article` | Anki words worked into each article (default 8) |
-| `articles.min_count` / `max_count` | Articles per day: enough for the day's due words, between these (default 3–6) |
+| `articles.min_count` / `max_count` | Articles per day: scaled by `count_basis`, between these (default 3–6) |
+| `articles.count_basis` | `"lapses"` (scale with recently missed words due soon, default) or `"due"` (all due words) |
+| `articles.due_window_days` | Include missed words due within this many days (default 2: today, tomorrow, day after) |
+| `articles.lapse_lookback_days` | How many days back to look for missed ("Again") cards (default 7) |
 | `articles.topics` | News sections, in order: `domestic`, `world`, `culture`, or your own |
 | `[feeds]` | Your own topics' RSS feeds, in any language (e.g. US news, written up in German) |
 | `publish.repo` | Optional git repo the pages are pushed to after each paper |

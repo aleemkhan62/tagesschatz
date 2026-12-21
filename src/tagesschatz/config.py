@@ -35,6 +35,9 @@ class Config:
     data_dir: Path
     out_dir: Path
     publish_repo: str | None = None  # git URL the pages are pushed to, if any
+    count_basis: str = "lapses"  # "lapses" (recently missed) or "due" (all due words)
+    due_window_days: int = 2  # include missed cards due within this many days
+    lapse_lookback_days: int = 7  # how many days back to look for "Again" presses
 
 
 def load(path: Path) -> Config:
@@ -48,6 +51,11 @@ def load(path: Path) -> Config:
         anki["collection"] = Path(anki["collection"]).expanduser()
     paths = raw.get("paths", {})
     articles = raw.get("articles", {})
+    count_basis = articles.get("count_basis", "lapses")
+    if count_basis not in ("lapses", "due"):
+        raise SystemExit(
+            f"Invalid articles.count_basis {count_basis!r}: use 'lapses' or 'due'."
+        )
     return Config(
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
@@ -63,4 +71,7 @@ def load(path: Path) -> Config:
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),
         publish_repo=raw.get("publish", {}).get("repo"),
+        count_basis=count_basis,
+        due_window_days=articles.get("due_window_days", 2),
+        lapse_lookback_days=articles.get("lapse_lookback_days", 7),
     )

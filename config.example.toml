@@ -16,7 +16,10 @@ new_per_day = 20               # your deck's "New cards/day" setting
 [articles]
 words_per_article = 8          # Anki words worked into each article
 min_count = 3                  # articles per day, at least …
-max_count = 6                  # … and at most: more when more words are due
+max_count = 6                  # … and at most: scales with count_basis
+count_basis = "lapses"         # "lapses" (recently missed words due soon) or "due" (all due words)
+due_window_days = 2            # include missed words due within N days (0=today, 2=up to day after tomorrow)
+lapse_lookback_days = 7        # how many days back to look for missed ("Again") cards
 topics = ["domestic", "world", "USA", "culture"]   # in this order; see [feeds]
 max_rounds = 3                 # LLM calls per article (first draft + revisions)
 
