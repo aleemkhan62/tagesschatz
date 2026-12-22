@@ -85,6 +85,8 @@ class Writer:
         self.known_keys = known_keys
         self.deck_keys = deck_keys
         self.threshold = threshold
+        if max_rounds < 1:
+            raise ValueError("max_rounds must be at least 1")
         self.max_rounds = max_rounds
         self._nlp_lock = threading.Lock()  # articles are written in parallel threads
 
@@ -190,13 +192,13 @@ class Writer:
             ),
             schema=SCHEMA,
         )
-        best: tuple | None = None
+        best: tuple[tuple, dict, Check] | None = None
         for rounds in range(1, self.max_rounds + 1):
             chk = self.check(draft["title"], draft["body"], targets)
             good = chk.report.coverage >= self.threshold and not chk.missing
             rank = (good, -len(chk.missing), chk.report.coverage)
             if best is None or rank > best[0]:
-                best = (rank, draft, chk, rounds)
+                best = (rank, draft, chk)
             if good or rounds == self.max_rounds:
                 break
             draft = self.llm.complete(
@@ -209,7 +211,8 @@ class Writer:
                 ),
                 schema=SCHEMA,
             )
-        _, draft, chk, _ = best
+        assert best is not None
+        _, draft, chk = best
         return Article(
             story=story,
             targets=targets,

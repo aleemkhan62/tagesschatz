@@ -68,10 +68,11 @@ def body_html(body: str, marks: list[dict]) -> list[Markup]:
         if m["start"] < pos:
             continue  # overlapping mark
         cls = "t" if m["kind"] == "target" else "g"
+        meaning = " ".join(m["meaning"].split())
         out.append(escape(body[pos : m["start"]]))
         out.append(
             Markup('<span class="{}" tabindex="0" data-m="{}">{}</span>').format(
-                cls, m["meaning"], body[m["start"] : m["end"]]
+                cls, meaning, body[m["start"] : m["end"]]
             )
         )
         pos = m["end"]

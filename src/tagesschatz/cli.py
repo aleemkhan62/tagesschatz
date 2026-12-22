@@ -55,9 +55,8 @@ def day_plan(cfg: config.Config, cards, articles: int | None = None):
     """(number of articles, target cards) for today."""
     per = cfg.words_per_article
     due_window = cfg.due_window_days
-    pool = anki.pick_targets(
-        cards, per * (articles or cfg.max_articles), due_window=due_window
-    )
+    limit = cfg.max_articles if articles is None else max(0, articles)
+    pool = anki.pick_targets(cards, per * limit, due_window=due_window)
     if articles is not None:
         n = articles
     elif cfg.count_basis == "lapses":
@@ -304,7 +303,7 @@ def cmd_schedule(cfg: config.Config, args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="tagesschatz",
-        description="A daily German newspaper written in your own Anki vocabulary.",
+        description="A daily newspaper written in your own Anki vocabulary.",
     )
     parser.add_argument(
         "--config", type=Path, default=Path("config.toml"), help="default: config.toml"

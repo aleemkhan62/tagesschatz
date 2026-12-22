@@ -56,18 +56,31 @@ def load(path: Path) -> Config:
         raise SystemExit(
             f"Invalid articles.count_basis {count_basis!r}: use 'lapses' or 'due'."
         )
+    words_per_article = articles.get("words_per_article", 8)
+    min_articles = articles.get("min_count", 3)
+    max_articles = articles.get("max_count", 6)
+    max_rounds = articles.get("max_rounds", 3)
+    coverage_threshold = raw.get("coverage", {}).get("threshold", 0.95)
+    if words_per_article < 1:
+        raise SystemExit("articles.words_per_article must be at least 1.")
+    if min_articles < 1 or max_articles < min_articles:
+        raise SystemExit("articles.min_count must be >= 1 and <= articles.max_count.")
+    if max_rounds < 1:
+        raise SystemExit("articles.max_rounds must be at least 1.")
+    if not (0.0 <= coverage_threshold <= 1.0):
+        raise SystemExit("coverage.threshold must be between 0 and 1.")
     return Config(
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
         anki=AnkiConfig(**anki),
-        words_per_article=articles.get("words_per_article", 8),
-        min_articles=articles.get("min_count", 3),
-        max_articles=articles.get("max_count", 6),
+        words_per_article=words_per_article,
+        min_articles=min_articles,
+        max_articles=max_articles,
         topics=articles.get("topics", ["domestic", "world", "culture"]),
         feeds=raw.get("feeds", {}),
-        max_rounds=articles.get("max_rounds", 3),
+        max_rounds=max_rounds,
         model=raw.get("llm", {}).get("model", "opus"),
-        coverage_threshold=raw.get("coverage", {}).get("threshold", 0.95),
+        coverage_threshold=coverage_threshold,
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),
         publish_repo=raw.get("publish", {}).get("repo"),

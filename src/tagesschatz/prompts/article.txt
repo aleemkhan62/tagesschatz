@@ -18,4 +18,4 @@ FORM:
 - 150–250 words, 3–5 short paragraphs separated by a blank line. Clear and friendly, like a good news story for learners, not a word list.
 - A short headline in {language_name}.
 - 2–3 comprehension questions in {language_name}, answerable from the article.
-- "glosses": every word you used that is NOT on the known-words list (dictionary form, not names), mapped to a short English meaning. Use an empty object if there are none.
+- "glosses": every word you used that is NOT on the known-words list (dictionary form, not names), mapped to a concise 1–4 word English gloss (in English, not {language_name}). Use an empty object if there are none.

@@ -17,4 +17,4 @@ Grammar for {level}: {level_notes}
 Known words:
 {known_words}
 
-Return the complete revised article: headline, body, 2–3 comprehension questions, and "glosses" for every remaining word that is not on the known-words list.
+Return the complete revised article: headline, body, 2–3 comprehension questions, and "glosses" (concise 1–4 word English meanings) for every remaining word that is not on the known-words list.

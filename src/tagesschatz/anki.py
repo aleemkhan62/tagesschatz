@@ -33,7 +33,7 @@ STUDIED = frozenset({KNOWN, YOUNG, DUE, NEW_TODAY})
 class Card:
     card_id: int
     note_id: int
-    word: str  # the raw (cleaned) German field, e.g. "die Entdeckung, -en"
+    word: str  # raw (cleaned) target-language field, e.g. "die Entdeckung, -en"
     lemma: str  # normalized, e.g. "Entdeckung"
     back: str  # the meaning, e.g. "discovery"
     bucket: str
@@ -153,11 +153,6 @@ def _due_in(queue: int, due: int, today: int, day_end: int) -> int | None:
     if queue in (2, 3):  # review / interday learning: `due` is a day number
         return due - today
     return None
-
-
-def _is_due(queue: int, due: int, today: int, day_end: int) -> bool:
-    due_in = _due_in(queue, due, today, day_end)
-    return due_in is not None and due_in <= 0
 
 
 def load_cards(

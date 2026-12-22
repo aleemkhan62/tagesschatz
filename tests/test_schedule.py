@@ -65,11 +65,35 @@ def test_sync_opens_then_closes_anki(monkeypatch):
     assert calls == ["open"] and not running
 
 
+def test_sync_ignores_already_exited_process(monkeypatch):
+    from tagesschatz import sync
+
+    calls = 0
+
+    def pids():
+        nonlocal calls
+        calls += 1
+        return [99] if calls == 2 else []
+
+    def kill(pid, sig):
+        raise ProcessLookupError
+
+    monkeypatch.setattr(sync.sys, "platform", "darwin")
+    monkeypatch.setattr(sync, "anki_pids", pids)
+    monkeypatch.setattr(
+        sync.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": 0})()
+    )
+    monkeypatch.setattr(sync.os, "kill", kill)
+    assert sync.sync(open_wait=0) == "Synced Anki (opened and closed it)."
+
+
 def test_publish_copies_pages_commits_and_pushes(tmp_path, monkeypatch):
     import subprocess
 
+    from tagesschatz import publish as publish_mod
     from tagesschatz.publish import publish
 
+    monkeypatch.setattr(publish_mod, "SSH_KEY", tmp_path / "no-deploy-key")
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     out = tmp_path / "out"

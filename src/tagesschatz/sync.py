@@ -66,7 +66,10 @@ def sync(open_wait: float = 60, close_timeout: float = 180) -> str:
     # Anki handles SIGTERM like closing the window: save, sync, quit. Unlike
     # AppleScript's quit, a signal needs no Automation permission from launchd.
     for pid in anki_pids():
-        os.kill(pid, signal.SIGTERM)
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
     if not _wait_until_closed(close_timeout):
         return (
             "Anki didn't close in time (a dialog may be waiting): using what it "
