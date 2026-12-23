@@ -14,7 +14,7 @@ It ships with **German (`de`)** out of the box (the name blends *Tagesschau* and
 
 Graded readers are usually fixed to generic CEFR word lists, while real news jumps straight into unfamiliar vocabulary. At the same time, asking an LLM once to "only use these 3,000 words and include these 8 targets" rarely holds up on the first draft.
 
-Tagesschatz pairs an LLM with a deterministic NLP verification loop grounded directly in your Anki review history:
+Tagesschatz checks every draft against your Anki vocabulary and iterates until it hits your word-coverage target:
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 - **Read-only Anki state & lapse-aware targeting:** Opens `collection.anki2` read-only via SQLite's backup API (including WAL contents) and never writes to your live collection. Reads `revlog` to prioritize cards you recently hit *Again* on that are due within the next couple of days, then falls back to overdue reviews, reviews due today, and finally today's new cards.
-- **Deterministic generate–verify–revise loop:** Every draft is lemmatized with spaCy (handling language-specific quirks such as German separable verbs like *rufe … an → anrufen* and hyphenated compounds), scored for lexical coverage (excluding proper nouns, numbers, punctuation, and function words), and checked for target-word inclusion. If coverage is below threshold or any target is missing, the model receives the exact unknown lemmas and missing targets for a targeted revision (up to `max_rounds`, keeping the highest-scoring draft).
+- **Check-and-revise loop:** Every draft is lemmatized with spaCy (handling language-specific quirks such as German separable verbs like *rufe … an → anrufen* and hyphenated compounds), scored for the share of words you already know (ignoring proper nouns, numbers, punctuation, and function words), and checked to make sure every target word appears. If coverage is below threshold or any target is missing, the model gets the exact unknown words and missing targets and revises the draft (up to `max_rounds`, keeping the best version).
 - **Zero-JS static reader:** Generates self-contained HTML/CSS pages (`out/YYYY-MM-DD.html` + `out/index.html`) with light/dark mode, yellow highlights for today's Anki words, dotted underlines for glossed words, hover/tap tooltips, and collapsible comprehension questions. Saves raw JSON alongside each page so template tweaks can be re-rendered without new LLM calls.
 - **Exposure logging:** Appends each verified target-word appearance (`date`, `lemma`, `card_id`, `article_id`) to `data/exposures.jsonl` so you can analyze retention against Anki's `revlog` later.
 
@@ -211,7 +211,7 @@ Copy [`config.example.toml`](config.example.toml) to `config.toml` (gitignored).
 | `articles.lapse_lookback_days` | Days to look back in `revlog` for `"Again"` presses (default `7`) |
 | `articles.topics` | News sections in order (`domestic`, `world`, `culture`, or custom `[feeds]`) |
 | `[feeds]` | Custom RSS feeds per topic, in any language |
-| `coverage.threshold` | Minimum lexical coverage before revising (default `0.95`) |
+| `coverage.threshold` | Minimum share of known words before revising (default `0.95`) |
 | `publish.repo` | Optional git repo to push `out/*.html` to after each run |
 | `llm.provider` | `"gemini"` (default) or `"claude-cli"` |
 | `llm.model` | Model ID for the chosen provider (defaults to `"gemini-4-hydrogen"` for Gemini, `"opus"` for `claude-cli`) |
