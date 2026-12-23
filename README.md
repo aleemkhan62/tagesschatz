@@ -36,7 +36,7 @@ flowchart LR
 ### Requirements
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+, dependencies, and the spaCy model automatically)
 - [Anki](https://apps.ankiweb.net/) (2.1.28+ / v3 schema) with a vocabulary deck
-- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/) (default backend, `gemini-4-hydrogen`), *or* the [Claude Code](https://claude.com/claude-code) CLI (`provider = "claude-cli"`)
+- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/) — the default model (`gemini-4-hydrogen`) as well as Flash and Gemma models include free-tier usage (no credit card required, subject to daily rate limits) — *or* the [Claude Code](https://claude.com/claude-code) CLI (`provider = "claude-cli"`)
 
 ### Setup
 
