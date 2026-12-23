@@ -1,14 +1,14 @@
 # Copy to config.toml (gitignored) and edit.
 
 language = "de"   # see src/tagesschatz/languages/
-level = "B1"      # used by article generation (v1)
+level = "B1"      # CEFR level for article generation (e.g. A2, B1, B2)
 
 [anki]
 profile = "User 1"
 # collection = "/path/to/collection.anki2"   # optional; defaults to the profile's file
 deck = "English-Deutsch (Sorted by Frequency)"   # subdecks are included
 word_field = "Word"            # the field holding the target-language word
-back_field = "Definition 1"    # the meaning, shown as a tooltip later
+back_field = "Definition 1"    # the meaning, shown in tooltips and word chips
 rank_field = "Rank"            # optional: frequency rank, breaks ties between targets
 known_interval = 21            # review interval (days) at which a word counts as "known"
 new_per_day = 20               # your deck's "New cards/day" setting

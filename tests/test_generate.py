@@ -85,6 +85,13 @@ def test_body_html_escapes_and_wraps_marks():
     assert paras[1] == "Zweiter Absatz."
 
 
+def test_body_html_collapses_multiline_meaning():
+    paras = body_html(
+        "Ein Hund.", [{"start": 4, "end": 8, "kind": "gloss", "meaning": "a\n\ndog"}]
+    )
+    assert paras == ['Ein <span class="g" tabindex="0" data-m="a dog">Hund</span>.']
+
+
 def test_day_page_renders(tmp_path):
     from datetime import date
 
@@ -125,6 +132,32 @@ def test_parse_feed_and_pick_fresh_story_per_topic():
     # Only one fresh story; the duplicate title from the other topic is skipped
     assert [s.title for s in picked] == ["Neu"]
     assert all(now - s.published < timedelta(hours=24) for s in picked)
+
+
+def test_parse_feed_handles_naive_pubdate_and_skips_non_http_links():
+    xml = b"""<?xml version="1.0"?><rss><channel>
+    <item><title>Naive</title><link>https://x/1</link><description>D</description>
+    <pubDate>Sun, 13 Dec 2026 10:00:00</pubDate></item>
+    <item><title>Bad</title><link>javascript:alert(1)</link><description>D</description>
+    <pubDate>Sun, 13 Dec 2026 10:00:00 +0000</pubDate></item>
+    </channel></rss>"""
+    stories = parse_feed(xml, "world")
+    assert [s.title for s in stories] == ["Naive"]
+    assert stories[0].published.tzinfo is UTC
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    assert [s.title for s in pick(stories, ["world"], 2, now=now)] == ["Naive"]
+
+
+def test_config_rejects_invalid_bounds(tmp_path):
+    from tagesschatz import config
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        '[anki]\nprofile = "U"\ndeck = "D"\nword_field = "W"\nback_field = "B"\n'
+        "[articles]\nmax_rounds = 0\n"
+    )
+    with pytest.raises(SystemExit, match="max_rounds"):
+        config.load(cfg)
 
 
 def test_live_tickers_are_skipped():

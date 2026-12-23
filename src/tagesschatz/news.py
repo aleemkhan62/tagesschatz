@@ -41,7 +41,11 @@ def parse_feed(xml: bytes, topic: str) -> list[Story]:
     for item in ET.fromstring(xml).iter("item"):
         title = clean_field(item.findtext("title") or "")
         url = (item.findtext("link") or "").strip()
-        if not title or not url or is_live(title, url):
+        if (
+            not title
+            or not url.startswith(("http://", "https://"))
+            or is_live(title, url)
+        ):
             continue
         summary = clean_field(item.findtext("description") or "")
         content = clean_field(item.findtext(CONTENT) or "")
@@ -50,6 +54,8 @@ def parse_feed(xml: bytes, topic: str) -> list[Story]:
             facts = f"{summary}\n\n{content}"[:MAX_FACTS_CHARS]
         try:
             published = parsedate_to_datetime(item.findtext("pubDate") or "")
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=UTC)
         except (TypeError, ValueError):
             published = datetime.now(UTC)
         sid = hashlib.sha1(url.encode()).hexdigest()[:10]

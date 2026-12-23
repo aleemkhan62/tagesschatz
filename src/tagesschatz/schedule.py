@@ -75,8 +75,9 @@ def install(repo: Path, config: Path, log: Path, at: str) -> None:
     _require_macos()
     try:
         hour, minute = (int(x) for x in at.split(":"))
-        assert 0 <= hour < 24 and 0 <= minute < 60
-    except (ValueError, AssertionError):
+        if not (0 <= hour < 24 and 0 <= minute < 60):
+            raise ValueError
+    except ValueError:
         raise SystemExit(f"--at must be HH:MM, got {at!r}") from None
     if not config.exists():
         raise SystemExit(f"No config at {config}")
