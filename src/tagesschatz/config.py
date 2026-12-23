@@ -6,6 +6,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from tagesschatz.llm import DEFAULT_MODELS, PROVIDERS
+
 
 @dataclass(frozen=True)
 class AnkiConfig:
@@ -30,6 +32,7 @@ class Config:
     topics: list[str]
     feeds: dict[str, list[str]]  # extra or replacement feeds per topic
     max_rounds: int
+    provider: str
     model: str
     coverage_threshold: float
     data_dir: Path
@@ -69,6 +72,13 @@ def load(path: Path) -> Config:
         raise SystemExit("articles.max_rounds must be at least 1.")
     if not (0.0 <= coverage_threshold <= 1.0):
         raise SystemExit("coverage.threshold must be between 0 and 1.")
+    llm = raw.get("llm", {})
+    provider = llm.get("provider", "gemini")
+    if provider not in PROVIDERS:
+        raise SystemExit(
+            f"Invalid llm.provider {provider!r}: use one of {', '.join(PROVIDERS)}."
+        )
+    model = llm.get("model", DEFAULT_MODELS[provider])
     return Config(
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
@@ -79,7 +89,8 @@ def load(path: Path) -> Config:
         topics=articles.get("topics", ["domestic", "world", "culture"]),
         feeds=raw.get("feeds", {}),
         max_rounds=max_rounds,
-        model=raw.get("llm", {}).get("model", "opus"),
+        provider=provider,
+        model=model,
         coverage_threshold=coverage_threshold,
         data_dir=Path(paths.get("data", "data")),
         out_dir=Path(paths.get("out", "out")),

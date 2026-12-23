@@ -33,7 +33,8 @@ USA = [
 ]
 
 [llm]
-model = "opus"                 # any `claude --model` value, e.g. "sonnet" to save usage
+provider = "gemini"            # "gemini" (default) or "claude-cli"
+model = "gemini-4-neon"        # any Gemini model ID, or a `claude --model` value (e.g. "opus", "sonnet")
 
 [coverage]
 threshold = 0.95               # target share of known words in generated articles

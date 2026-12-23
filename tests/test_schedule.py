@@ -34,6 +34,22 @@ def test_plist_syncs_then_runs_today_if_changed(monkeypatch):
     plistlib.dumps(p)  # serializable
 
 
+def test_plist_for_gemini_does_not_require_claude(monkeypatch):
+    monkeypatch.setattr(
+        schedule.shutil, "which", lambda name: "/opt/bin/uv" if name == "uv" else None
+    )
+    p = schedule.plist(
+        Path("/repo"),
+        Path("/repo/config.toml"),
+        Path("/repo/data/l"),
+        6,
+        30,
+        provider="gemini",
+    )
+    assert p["StartCalendarInterval"] == {"Hour": 6, "Minute": 30}
+    assert p["EnvironmentVariables"]["PATH"].startswith("/opt/bin")
+
+
 def test_sync_leaves_a_running_anki_alone(monkeypatch):
     from tagesschatz import sync
 
