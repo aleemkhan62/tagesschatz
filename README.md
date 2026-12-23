@@ -14,7 +14,7 @@ It ships with **German (`de`)** out of the box (the name blends *Tagesschau* and
 
 Graded readers are usually fixed to generic CEFR word lists, while real news jumps straight into unfamiliar vocabulary. At the same time, asking an LLM once to "only use these 3,000 words and include these 8 targets" rarely holds up on the first draft.
 
-Tagesschatz pairs an LLM with a deterministic NLP verification loop grounded directly in your Anki review history:
+Tagesschatz checks every draft against your Anki vocabulary and iterates until it hits your word-coverage target:
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 - **Read-only Anki state & lapse-aware targeting:** Opens `collection.anki2` read-only via SQLite's backup API (including WAL contents) and never writes to your live collection. Reads `revlog` to prioritize cards you recently hit *Again* on that are due within the next couple of days, then falls back to overdue reviews, reviews due today, and finally today's new cards.
-- **Deterministic generate–verify–revise loop:** Every draft is lemmatized with spaCy (handling language-specific quirks such as German separable verbs like *rufe … an → anrufen* and hyphenated compounds), scored for lexical coverage (excluding proper nouns, numbers, punctuation, and function words), and checked for target-word inclusion. If coverage is below threshold or any target is missing, the model receives the exact unknown lemmas and missing targets for a targeted revision (up to `max_rounds`, keeping the highest-scoring draft).
+- **Check-and-revise loop:** Every draft is lemmatized with spaCy (handling language-specific quirks such as German separable verbs like *rufe … an → anrufen* and hyphenated compounds), scored for the share of words you already know (ignoring proper nouns, numbers, punctuation, and function words), and checked to make sure every target word appears. If coverage is below threshold or any target is missing, the model gets the exact unknown words and missing targets and revises the draft (up to `max_rounds`, keeping the best version).
 - **Zero-JS static reader:** Generates self-contained HTML/CSS pages (`out/YYYY-MM-DD.html` + `out/index.html`) with light/dark mode, yellow highlights for today's Anki words, dotted underlines for glossed words, hover/tap tooltips, and collapsible comprehension questions. Saves raw JSON alongside each page so template tweaks can be re-rendered without new LLM calls.
 - **Exposure logging:** Appends each verified target-word appearance (`date`, `lemma`, `card_id`, `article_id`) to `data/exposures.jsonl` so you can analyze retention against Anki's `revlog` later.
 
@@ -36,14 +36,28 @@ flowchart LR
 ### Requirements
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+, dependencies, and the spaCy model automatically)
 - [Anki](https://apps.ankiweb.net/) (2.1.28+ / v3 schema) with a vocabulary deck
-- [Claude Code](https://claude.com/claude-code) CLI signed in (`claude -p` is the default LLM backend, so no separate API key is needed; see [Customizing](#adapting-to-another-language-or-llm) to swap backends)
+- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/) — the default model (`gemini-4-hydrogen`) as well as Flash and Gemma models include free-tier usage (no credit card required, subject to daily rate limits) — *or* the [Claude Code](https://claude.com/claude-code) CLI (`provider = "claude-cli"`)
 
 ### Setup
 
 ```sh
 uv sync                              # installs Python, dependencies, and the German spaCy model
-cp config.example.toml config.toml   # edit: Anki profile, deck, field names, topics
+cp config.example.toml config.toml   # edit: Anki profile, deck, field names, model, topics
 ```
+
+Provide your Gemini API key using **either** method (Tagesschatz checks both, preferring the environment variable):
+
+```sh
+# Option 1: environment variable
+export GEMINI_API_KEY="your-key-here"
+
+# Option 2: key file outside the repo (recommended for scheduled launchd runs)
+mkdir -p ~/.config/tagesschatz
+printf '%s\n' "your-key-here" > ~/.config/tagesschatz/gemini-key
+chmod 600 ~/.config/tagesschatz/gemini-key
+```
+
+You can pick any Gemini model available on your key under `[llm]` in `config.toml` (defaults to `gemini-4-hydrogen` with `thinking_level = "low"`), or set `provider = "claude-cli"` to use the local `claude` CLI instead.
 
 ### Usage
 
@@ -72,8 +86,9 @@ Today's target words (24, 3 articles):
 **Generate today's newspaper**
 
 ```sh
-uv run tagesschatz today --open      # writes out/YYYY-MM-DD.html and opens it
-uv run tagesschatz today --articles 2 --model sonnet
+uv run tagesschatz today --open                                    # writes out/YYYY-MM-DD.html and opens it
+uv run tagesschatz today --articles 2 --model gemini-3.8-flash     # override article count or Gemini model
+uv run tagesschatz today --provider claude-cli --model sonnet      # switch provider on the fly
 ```
 
 **Re-render pages after editing templates (no LLM calls)**
@@ -124,7 +139,11 @@ class LLM(Protocol):
     def complete(self, prompt: str, schema: dict | None = None) -> dict | str: ...
 ```
 
-The default `ClaudeCLI` shells out to `claude -p` with `--tools ""`, `--json-schema`, and an empty temp `cwd` so repository files never leak into article prompts. Swapping in an Anthropic/OpenAI/Gemini API client or local model only requires implementing `complete()`.
+Two backends are built in and selectable via `[llm].provider` in `config.toml` (or `--provider` on the CLI):
+- **`gemini` (default):** calls the Gemini Developer REST API with stdlib `urllib` (zero extra dependencies) and native JSON-schema structured output (`responseJsonSchema`). Reads `GEMINI_API_KEY` or `~/.config/tagesschatz/gemini-key`.
+- **`claude-cli`:** shells out to `claude -p` with `--tools ""`, `--json-schema`, and an empty temp `cwd` so repository files never leak into article prompts (uses your Claude Code subscription, no API key needed).
+
+Adding another API client or local model only requires implementing `complete()` and registering it in `make_llm()`.
 
 ## Daily automation & reading on your phone
 
@@ -140,7 +159,7 @@ The launchd agent runs `tagesschatz today --sync --if-changed` under `caffeinate
 - `--sync` triggers AnkiWeb sync first (via AnkiConnect if Anki is open, or by briefly opening/closing Anki in the background if "Automatically sync on profile open/close" is enabled), so mobile reviews count.
 - `--if-changed` skips generation when no new reviews have happened since the last paper (`data/state.json`).
 - At midnight, it already uses the Anki day starting that morning (rollover-aware). If your Mac is asleep at the scheduled time, `launchd` runs the job on wake. Logs go to `data/daily.log`.
-- For unattended runs where interactive CLI auth may expire, you can save a long-lived token (`claude setup-token`) to `~/.config/tagesschatz/claude-token` (`chmod 600`).
+- Because `launchd` does not inherit shell environment variables, store credentials outside the repo for unattended runs: `~/.config/tagesschatz/gemini-key` (`chmod 600`) for Gemini, or `~/.config/tagesschatz/claude-token` (`chmod 600`, from `claude setup-token`) for `claude-cli`.
 
 ### Private mobile reader (GitHub + Cloudflare Pages & Access)
 
@@ -192,9 +211,11 @@ Copy [`config.example.toml`](config.example.toml) to `config.toml` (gitignored).
 | `articles.lapse_lookback_days` | Days to look back in `revlog` for `"Again"` presses (default `7`) |
 | `articles.topics` | News sections in order (`domestic`, `world`, `culture`, or custom `[feeds]`) |
 | `[feeds]` | Custom RSS feeds per topic, in any language |
-| `coverage.threshold` | Minimum lexical coverage before revising (default `0.95`) |
+| `coverage.threshold` | Minimum share of known words before revising (default `0.95`) |
 | `publish.repo` | Optional git repo to push `out/*.html` to after each run |
-| `llm.model` | Model passed to `claude --model` (default `"opus"`; `"sonnet"` uses less quota) |
+| `llm.provider` | `"gemini"` (default) or `"claude-cli"` |
+| `llm.model` | Model ID for the chosen provider (defaults to `"gemini-4-hydrogen"` for Gemini, `"opus"` for `claude-cli`) |
+| `llm.thinking_level` | Gemini reasoning budget: `"minimal"`, `"low"` (default), `"medium"`, or `"high"` |
 
 ## Development
 

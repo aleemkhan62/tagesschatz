@@ -181,10 +181,26 @@ def cmd_coverage(cfg: config.Config, args: argparse.Namespace) -> None:
         print(f"\nToday's Anki words in this text ({len(hits)}): {shown}")
 
 
+def resolve_llm(
+    cfg: config.Config, provider: str | None = None, model: str | None = None
+) -> tuple[str, str]:
+    """Resolve (provider, model) from CLI flags and config."""
+    from tagesschatz.llm import DEFAULT_MODELS
+
+    chosen_provider = provider or cfg.provider
+    if model:
+        chosen_model = model
+    elif chosen_provider != cfg.provider:
+        chosen_model = DEFAULT_MODELS[chosen_provider]
+    else:
+        chosen_model = cfg.model
+    return chosen_provider, chosen_model
+
+
 def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
     from tagesschatz import news, render, state
     from tagesschatz.generate import Writer
-    from tagesschatz.llm import ClaudeCLI
+    from tagesschatz.llm import make_llm
     from tagesschatz.log import log_exposures
 
     language = get_language(cfg.language)
@@ -207,6 +223,8 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
         cards = load_cards(cfg, conn, now=now)
     finally:
         conn.close()
+    provider, model = resolve_llm(cfg, args.provider, args.model)
+    llm = make_llm(provider, model, thinking_level=cfg.thinking_level)
     count, targets = day_plan(cfg, cards, args.articles)
 
     print(f"Fetching news for {count} articles …", file=sys.stderr)
@@ -228,7 +246,7 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
 
     studied = [c for c in cards if c.bucket in anki.STUDIED]
     writer = Writer(
-        ClaudeCLI(model=args.model or cfg.model),
+        llm,
         language,
         Lemmatizer(language),
         level=cfg.level,
@@ -293,7 +311,9 @@ def cmd_schedule(cfg: config.Config, args: argparse.Namespace) -> None:
 
     log = (cfg.data_dir / "daily.log").resolve()
     if args.action == "install":
-        schedule.install(Path.cwd(), args.config.resolve(), log, args.at)
+        schedule.install(
+            Path.cwd(), args.config.resolve(), log, args.at, provider=cfg.provider
+        )
     elif args.action == "uninstall":
         schedule.uninstall()
     else:
@@ -324,7 +344,12 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         help="how many articles (default: enough for today's words)",
     )
-    p.add_argument("--model", help="claude model (default: config)")
+    p.add_argument(
+        "--provider",
+        choices=["gemini", "claude-cli"],
+        help="LLM provider (default: config)",
+    )
+    p.add_argument("--model", help="LLM model (default: config)")
     p.add_argument("--open", action="store_true", help="open the result when done")
     p.add_argument(
         "--sync",

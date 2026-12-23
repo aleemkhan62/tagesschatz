@@ -26,17 +26,30 @@ def _require_macos() -> None:
         raise SystemExit("Scheduling uses launchd, so it's macOS-only for now.")
 
 
-def plist(repo: Path, config: Path, log: Path, hour: int, minute: int) -> dict:
+def plist(
+    repo: Path,
+    config: Path,
+    log: Path,
+    hour: int,
+    minute: int,
+    provider: str = "gemini",
+) -> dict:
     uv = shutil.which("uv")
     claude = shutil.which("claude")
-    if not uv or not claude:
-        raise SystemExit("Need both `uv` and `claude` on PATH to schedule the job.")
-    # launchd starts jobs with a bare PATH: include where uv and claude live
+    if not uv:
+        raise SystemExit("Need `uv` on PATH to schedule the job.")
+    if provider == "claude-cli" and not claude:
+        raise SystemExit(
+            "Need `claude` on PATH to schedule with llm.provider='claude-cli'."
+        )
+    # launchd starts jobs with a bare PATH: include where uv (and claude) live
+    extra_dirs = [str(Path(uv).parent)]
+    if claude:
+        extra_dirs.append(str(Path(claude).parent))
     path = os.pathsep.join(
         dict.fromkeys(
             [
-                str(Path(uv).parent),
-                str(Path(claude).parent),
+                *extra_dirs,
                 "/opt/homebrew/bin",
                 "/usr/local/bin",
                 "/usr/bin",
@@ -71,7 +84,13 @@ def plist(repo: Path, config: Path, log: Path, hour: int, minute: int) -> dict:
     }
 
 
-def install(repo: Path, config: Path, log: Path, at: str) -> None:
+def install(
+    repo: Path,
+    config: Path,
+    log: Path,
+    at: str,
+    provider: str = "gemini",
+) -> None:
     _require_macos()
     try:
         hour, minute = (int(x) for x in at.split(":"))
@@ -84,7 +103,9 @@ def install(repo: Path, config: Path, log: Path, at: str) -> None:
     log.parent.mkdir(parents=True, exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     uninstall(quiet=True)
-    PLIST.write_bytes(plistlib.dumps(plist(repo, config, log, hour, minute)))
+    PLIST.write_bytes(
+        plistlib.dumps(plist(repo, config, log, hour, minute, provider=provider))
+    )
     subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST)], check=True)
     print(
         f"Scheduled daily at {hour:02d}:{minute:02d}: sync Anki, then write the paper "
@@ -92,13 +113,18 @@ def install(repo: Path, config: Path, log: Path, at: str) -> None:
     )
     print(f"  Job:  {PLIST}")
     print(f"  Log:  {log}")
-    from tagesschatz.llm import TOKEN_FILE
+    from tagesschatz.llm import CLAUDE_TOKEN_FILE, GEMINI_KEY_FILE
 
-    if not TOKEN_FILE.exists():
+    if provider == "gemini" and not GEMINI_KEY_FILE.exists():
+        print(
+            "\nNote: launchd does not inherit shell environment variables.\n"
+            f"Save your Gemini API key to {GEMINI_KEY_FILE} (chmod 600) for unattended runs."
+        )
+    elif provider == "claude-cli" and not CLAUDE_TOKEN_FILE.exists():
         print(
             "\nFor reliable unattended runs, create a long-lived Claude token:\n"
             "  claude setup-token\n"
-            f"and save it (only the token) to {TOKEN_FILE} (chmod 600)."
+            f"and save it (only the token) to {CLAUDE_TOKEN_FILE} (chmod 600)."
         )
 
 

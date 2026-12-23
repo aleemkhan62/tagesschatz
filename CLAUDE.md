@@ -24,7 +24,7 @@ src/tagesschatz/
   lemma.py       # spaCy wrapper delegating token merging to the active Language
   coverage.py    # lexical coverage scorer (content tokens, function words, hyphen parts)
   news.py        # RSS fetching, live-ticker filtering, Trafilatura full-text fallback
-  llm.py         # LLM Protocol + ClaudeCLI (`claude -p`, no tools, isolated cwd) + FakeLLM
+  llm.py         # LLM Protocol + GeminiAPI (default) + ClaudeCLI (`claude -p`) + FakeLLM
   generate.py    # generate -> lemmatize/verify -> targeted revise loop (up to max_rounds)
   render.py      # Jinja2 static HTML + JSON archival + re-rendering
   log.py         # JSONL target-word exposure logging
@@ -48,10 +48,13 @@ src/tagesschatz/
   them.
 - **Deterministic verification.** Only article drafting and revision call the LLM; Anki
   parsing, lemmatization, coverage scoring, and rendering stay plain Python.
-- **LLM isolation (`llm.py`).** `claude -p` runs without `--bare` (to use subscription
-  auth), with `--tools ""`, `--no-session-persistence`, and an empty temp `cwd` so this
-  file never leaks into article generation prompts. Keep the `LLM` Protocol minimal so
-  other backends can be plugged in without touching the pipeline.
+- **LLM backends (`llm.py`).** `GeminiAPI` (default, `gemini-4-hydrogen`, `thinking_level = "low"`) calls the Gemini
+  Developer REST API over stdlib `urllib` with `responseJsonSchema`, reading
+  `GEMINI_API_KEY` or `~/.config/tagesschatz/gemini-key`. `ClaudeCLI` (`claude -p`) runs
+  without `--bare` (to use subscription auth), with `--tools ""`,
+  `--no-session-persistence`, and an empty temp `cwd` so this file never leaks into
+  article generation prompts. Keep the `LLM` Protocol minimal so other backends can be
+  plugged in without touching the pipeline.
 - **Personal data stays out of git.** `data/`, `out/`, `config.toml`, `.env`, and
   `*.anki2` are gitignored.
 - **Unit-test Anki bucketing, lemma normalization, coverage math, and generation loops**
