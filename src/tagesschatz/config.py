@@ -6,7 +6,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from tagesschatz.llm import DEFAULT_MODELS, PROVIDERS
+from tagesschatz.llm import DEFAULT_MODELS, PROVIDERS, THINKING_LEVELS
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,9 @@ class Config:
     count_basis: str = "lapses"  # "lapses" (recently missed) or "due" (all due words)
     due_window_days: int = 2  # include missed cards due within this many days
     lapse_lookback_days: int = 7  # how many days back to look for "Again" presses
+    thinking_level: str | None = (
+        "low"  # Gemini thinking budget: minimal/low/medium/high
+    )
 
 
 def load(path: Path) -> Config:
@@ -79,6 +82,16 @@ def load(path: Path) -> Config:
             f"Invalid llm.provider {provider!r}: use one of {', '.join(PROVIDERS)}."
         )
     model = llm.get("model", DEFAULT_MODELS[provider])
+    thinking_level = llm.get("thinking_level", "low" if provider == "gemini" else None)
+    if thinking_level == "":
+        thinking_level = None
+    if thinking_level is not None and thinking_level.lower() not in THINKING_LEVELS:
+        raise SystemExit(
+            f"Invalid llm.thinking_level {thinking_level!r}: "
+            f"use one of {', '.join(THINKING_LEVELS)}."
+        )
+    if thinking_level is not None:
+        thinking_level = thinking_level.lower()
     return Config(
         language=raw.get("language", "de"),
         level=raw.get("level", "B1"),
@@ -98,4 +111,5 @@ def load(path: Path) -> Config:
         count_basis=count_basis,
         due_window_days=articles.get("due_window_days", 2),
         lapse_lookback_days=articles.get("lapse_lookback_days", 7),
+        thinking_level=thinking_level,
     )

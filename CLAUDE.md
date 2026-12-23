@@ -48,7 +48,7 @@ src/tagesschatz/
   them.
 - **Deterministic verification.** Only article drafting and revision call the LLM; Anki
   parsing, lemmatization, coverage scoring, and rendering stay plain Python.
-- **LLM backends (`llm.py`).** `GeminiAPI` (default, `gemini-4-neon`) calls the Gemini
+- **LLM backends (`llm.py`).** `GeminiAPI` (default, `gemini-4-hydrogen`, `thinking_level = "low"`) calls the Gemini
   Developer REST API over stdlib `urllib` with `responseJsonSchema`, reading
   `GEMINI_API_KEY` or `~/.config/tagesschatz/gemini-key`. `ClaudeCLI` (`claude -p`) runs
   without `--bare` (to use subscription auth), with `--tools ""`,

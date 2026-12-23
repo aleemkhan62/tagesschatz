@@ -36,7 +36,7 @@ flowchart LR
 ### Requirements
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+, dependencies, and the spaCy model automatically)
 - [Anki](https://apps.ankiweb.net/) (2.1.28+ / v3 schema) with a vocabulary deck
-- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/) (default backend, `gemini-4-neon`), *or* the [Claude Code](https://claude.com/claude-code) CLI (`provider = "claude-cli"`)
+- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/) (default backend, `gemini-4-hydrogen`), *or* the [Claude Code](https://claude.com/claude-code) CLI (`provider = "claude-cli"`)
 
 ### Setup
 
@@ -57,7 +57,7 @@ printf '%s\n' "your-key-here" > ~/.config/tagesschatz/gemini-key
 chmod 600 ~/.config/tagesschatz/gemini-key
 ```
 
-You can pick any Gemini model available on your key under `[llm]` in `config.toml` (defaults to `gemini-4-neon`), or set `provider = "claude-cli"` to use the local `claude` CLI instead.
+You can pick any Gemini model available on your key under `[llm]` in `config.toml` (defaults to `gemini-4-hydrogen` with `thinking_level = "low"`), or set `provider = "claude-cli"` to use the local `claude` CLI instead.
 
 ### Usage
 
@@ -214,7 +214,8 @@ Copy [`config.example.toml`](config.example.toml) to `config.toml` (gitignored).
 | `coverage.threshold` | Minimum lexical coverage before revising (default `0.95`) |
 | `publish.repo` | Optional git repo to push `out/*.html` to after each run |
 | `llm.provider` | `"gemini"` (default) or `"claude-cli"` |
-| `llm.model` | Model ID for the chosen provider (defaults to `"gemini-4-neon"` for Gemini, `"opus"` for `claude-cli`) |
+| `llm.model` | Model ID for the chosen provider (defaults to `"gemini-4-hydrogen"` for Gemini, `"opus"` for `claude-cli`) |
+| `llm.thinking_level` | Gemini reasoning budget: `"minimal"`, `"low"` (default), `"medium"`, or `"high"` |
 
 ## Development
 

@@ -224,7 +224,7 @@ def cmd_today(cfg: config.Config, args: argparse.Namespace) -> None:
     finally:
         conn.close()
     provider, model = resolve_llm(cfg, args.provider, args.model)
-    llm = make_llm(provider, model)
+    llm = make_llm(provider, model, thinking_level=cfg.thinking_level)
     count, targets = day_plan(cfg, cards, args.articles)
 
     print(f"Fetching news for {count} articles …", file=sys.stderr)

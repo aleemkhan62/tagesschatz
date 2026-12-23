@@ -86,6 +86,9 @@ def test_gemini_api_structured_output_skips_thought_parts(monkeypatch):
         captured["body"]["generationConfig"]["responseMimeType"] == "application/json"
     )
     assert captured["body"]["generationConfig"]["responseJsonSchema"] == SCHEMA
+    assert captured["body"]["generationConfig"]["thinkingConfig"] == {
+        "thinkingLevel": "LOW"
+    }
     assert out == {
         "title": "Hallo",
         "body": "Ein Text.",
@@ -118,8 +121,12 @@ def test_config_and_cli_llm_defaults(tmp_path):
         '[anki]\nprofile = "U"\ndeck = "D"\nword_field = "W"\nback_field = "B"\n'
     )
     cfg = config.load(cfg_path)
-    assert (cfg.provider, cfg.model) == ("gemini", "gemini-4-neon")
-    assert cli.resolve_llm(cfg) == ("gemini", "gemini-4-neon")
+    assert (cfg.provider, cfg.model, cfg.thinking_level) == (
+        "gemini",
+        "gemini-4-hydrogen",
+        "low",
+    )
+    assert cli.resolve_llm(cfg) == ("gemini", "gemini-4-hydrogen")
     assert cli.resolve_llm(cfg, model="gemini-3.8-flash") == (
         "gemini",
         "gemini-3.8-flash",
@@ -136,4 +143,15 @@ def test_config_and_cli_llm_defaults(tmp_path):
         '[llm]\nprovider = "claude-cli"\n'
     )
     claude_cfg = config.load(cfg_path)
-    assert (claude_cfg.provider, claude_cfg.model) == ("claude-cli", "opus")
+    assert (claude_cfg.provider, claude_cfg.model, claude_cfg.thinking_level) == (
+        "claude-cli",
+        "opus",
+        None,
+    )
+
+    cfg_path.write_text(
+        '[anki]\nprofile = "U"\ndeck = "D"\nword_field = "W"\nback_field = "B"\n'
+        '[llm]\nthinking_level = "ultra"\n'
+    )
+    with pytest.raises(SystemExit, match="thinking_level"):
+        config.load(cfg_path)

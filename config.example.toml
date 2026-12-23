@@ -34,7 +34,8 @@ USA = [
 
 [llm]
 provider = "gemini"            # "gemini" (default) or "claude-cli"
-model = "gemini-4-neon"        # any Gemini model ID, or a `claude --model` value (e.g. "opus", "sonnet")
+model = "gemini-4-hydrogen"    # any Gemini model ID, or a `claude --model` value (e.g. "opus", "sonnet")
+thinking_level = "low"         # Gemini reasoning budget: "minimal", "low" (default), "medium", or "high"
 
 [coverage]
 threshold = 0.95               # target share of known words in generated articles

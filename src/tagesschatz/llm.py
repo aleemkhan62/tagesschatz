@@ -23,9 +23,10 @@ GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 PROVIDERS = ("gemini", "claude-cli")
 DEFAULT_MODELS = {
-    "gemini": "gemini-4-neon",
+    "gemini": "gemini-4-hydrogen",
     "claude-cli": "opus",
 }
+THINKING_LEVELS = ("minimal", "low", "medium", "high")
 
 
 class LLMError(RuntimeError):
@@ -61,10 +62,12 @@ class GeminiAPI:
         model: str = DEFAULT_MODELS["gemini"],
         api_key: str | None = None,
         timeout: int = 300,
+        thinking_level: str | None = "low",
     ):
         self.model = model.removeprefix("models/")
         self.api_key = resolve_gemini_key(api_key)
         self.timeout = timeout
+        self.thinking_level = thinking_level
 
     def complete(self, prompt: str, schema: dict | None = None) -> dict | str:
         try:
@@ -74,11 +77,14 @@ class GeminiAPI:
 
     def _run(self, prompt: str, schema: dict | None) -> dict | str:
         body: dict = {"contents": [{"parts": [{"text": prompt}]}]}
+        gen_cfg: dict = {}
         if schema is not None:
-            body["generationConfig"] = {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": schema,
-            }
+            gen_cfg["responseMimeType"] = "application/json"
+            gen_cfg["responseJsonSchema"] = schema
+        if self.thinking_level:
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": self.thinking_level.upper()}
+        if gen_cfg:
+            body["generationConfig"] = gen_cfg
         url = f"{GEMINI_API_BASE}/{self.model}:generateContent"
         req = urllib.request.Request(
             url,
@@ -185,9 +191,9 @@ class ClaudeCLI:
         return out["structured_output"]
 
 
-def make_llm(provider: str, model: str) -> LLM:
+def make_llm(provider: str, model: str, thinking_level: str | None = "low") -> LLM:
     if provider == "gemini":
-        return GeminiAPI(model=model)
+        return GeminiAPI(model=model, thinking_level=thinking_level)
     if provider == "claude-cli":
         return ClaudeCLI(model=model)
     raise SystemExit(
