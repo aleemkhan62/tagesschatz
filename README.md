@@ -4,7 +4,7 @@ A daily personal newspaper written in **your own Anki vocabulary**.
 
 Tagesschatz reads your Anki deck, pulls today's news, and rewrites 3–6 short articles so that **~95%+ of the words are ones you already know** — while weaving in the cards you recently missed or have due soon, so you encounter them in real context before your next review.
 
-It ships with **German (`de`)** out of the box (the name blends *Tagesschau* and *Wortschatz*), and the pipeline is language-agnostic so you can adapt it to any language with an Anki deck by adding a single [language profile](src/tagesschatz/languages/base.py).
+It ships with **German (`de`)** and **Spanish (`es`)** out of the box (the name blends *Tagesschau* and *Wortschatz*), and the pipeline is language-agnostic so you can adapt it to any language with an Anki deck by adding a single [language profile](src/tagesschatz/languages/base.py).
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Example Tagesschatz article showing highlighted Anki target words, tooltip definition, glossary, and coverage stat" width="540">
@@ -41,8 +41,8 @@ flowchart LR
 ### Setup
 
 ```sh
-uv sync                              # installs Python, dependencies, and the German spaCy model
-cp config.example.toml config.toml   # edit: Anki profile, deck, field names, model, topics
+uv sync                              # installs Python, dependencies, and the spaCy models (de, es)
+cp config.example.toml config.toml   # edit: language, Anki profile, deck, field names, model, topics
 ```
 
 Provide your Gemini API key using **either** method (Tagesschatz checks both, preferring the environment variable):
@@ -117,9 +117,9 @@ Today's Anki words in this text (60): abhängig, anderer, angreifen, ...
 
 ### Adding a target language
 
-Everything in the core pipeline (`anki`, `lemma`, `coverage`, `generate`, `render`, `prompts/`) is language-agnostic. All language-specific rules live in a single `Language` dataclass ([`languages/base.py`](src/tagesschatz/languages/base.py)), with German implemented in [`languages/de.py`](src/tagesschatz/languages/de.py).
+Everything in the core pipeline (`anki`, `lemma`, `coverage`, `generate`, `render`, `prompts/`) is language-agnostic. All language-specific rules live in a single `Language` dataclass ([`languages/base.py`](src/tagesschatz/languages/base.py)), with German ([`languages/de.py`](src/tagesschatz/languages/de.py)) and Spanish ([`languages/es.py`](src/tagesschatz/languages/es.py)) built in.
 
-To add another language (e.g., Spanish, French, Italian):
+To add another language (e.g., French, Italian, Portuguese):
 1. Add the matching spaCy model wheel to `pyproject.toml` under `[tool.uv.sources]`.
 2. Create `src/tagesschatz/languages/<code>.py` defining a `Language` instance:
    - `normalize_card_entry` — strip articles/notes from your deck's card format (e.g. `"el perro, -s" → "perro"`)
@@ -199,7 +199,7 @@ Copy [`config.example.toml`](config.example.toml) to `config.toml` (gitignored).
 
 | Setting | Description |
 |---|---|
-| `language` / `level` | Language profile code (default `"de"`) and CEFR level (`"A2"`, `"B1"`, `"B2"`) |
+| `language` / `level` | Language profile code (`"de"` or `"es"`) and CEFR level (`"A2"`, `"B1"`, `"B2"`) |
 | `anki.deck` | Deck name to read (subdecks are included automatically) |
 | `anki.word_field` / `back_field` | Note fields for the target-language word and its meaning |
 | `anki.rank_field` | Optional frequency-rank field used to break ties between targets |

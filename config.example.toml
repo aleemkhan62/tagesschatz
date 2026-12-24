@@ -1,6 +1,6 @@
 # Copy to config.toml (gitignored) and edit.
 
-language = "de"   # see src/tagesschatz/languages/
+language = "de"   # "de" (German) or "es" (Spanish); see src/tagesschatz/languages/
 level = "B1"      # CEFR level for article generation (e.g. A2, B1, B2)
 
 [anki]

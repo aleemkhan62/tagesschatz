@@ -2,7 +2,8 @@
 
 A daily newspaper generated from today's news, constrained to the learner's own Anki
 vocabulary and weaving in recently missed / due target words. Ships with German (`de`) and
-is structured so additional target languages can be added in a single module.
+Spanish (`es`), and is structured so additional target languages can be added in a single
+module.
 
 ## Environment (uv)
 - Python 3.12+, managed exclusively with **uv** (`uv sync`, `uv add`, `uv run`).
@@ -34,7 +35,7 @@ src/tagesschatz/
   state.py       # last-review watermark for `today --if-changed`
   config.py      # config.toml loader and bounds validation
   cli.py         # CLI entry point (`tagesschatz`)
-  languages/     # Language dataclass (`base.py`), German profile (`de.py`), registry (`__init__.py`)
+  languages/     # Language dataclass (`base.py`), profiles (`de.py`, `es.py`), registry (`__init__.py`)
   prompts/       # language-neutral plain-text prompt templates (`article.txt`, `revise.txt`)
   templates/     # zero-JS Jinja2 HTML/CSS templates
 ```

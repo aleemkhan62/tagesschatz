@@ -369,6 +369,14 @@ wheels = [
 ]
 
 [[package]]
+name = "es-core-news-md"
+version = "3.8.0"
+source = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl" }
+wheels = [
+    { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl", hash = "sha256:478b8bb3f3e8eb149192f7d80e7cd64f990b7e9bccbc5329df41a57e86326be2" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1420,6 +1428,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "de-core-news-md" },
+    { name = "es-core-news-md" },
     { name = "jinja2" },
     { name = "spacy" },
     { name = "trafilatura" },
@@ -1434,6 +1443,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "de-core-news-md", url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" },
+    { name = "es-core-news-md", url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "spacy", specifier = ">=3.8.21" },
     { name = "trafilatura", specifier = ">=2.4.0" },

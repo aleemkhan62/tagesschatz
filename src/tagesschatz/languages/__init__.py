@@ -1,7 +1,8 @@
 from tagesschatz.languages.base import Language, Tok
 from tagesschatz.languages.de import GERMAN
+from tagesschatz.languages.es import SPANISH
 
-LANGUAGES: dict[str, Language] = {"de": GERMAN}
+LANGUAGES: dict[str, Language] = {"de": GERMAN, "es": SPANISH}
 
 
 def get_language(code: str) -> Language:
